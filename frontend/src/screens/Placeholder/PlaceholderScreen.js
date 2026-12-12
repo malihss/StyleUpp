@@ -19,7 +19,6 @@ function Placeholder({ icon, title, owner, greet = false }) {
   );
 }
 
-export const HomeScreen = () => <Placeholder icon="home-outline" title="Accueil" owner="Étudiant 2" greet />;
 export const CartScreen = () => <Placeholder icon="cart-outline" title="Panier" owner="Étudiant 4" />;
 export const FavoritesScreen = () => <Placeholder icon="heart-outline" title="Favoris" owner="Étudiant 3" />;
 export const MessagesScreen = () => <Placeholder icon="chatbubbles-outline" title="Messages" owner="Étudiant 5" />;

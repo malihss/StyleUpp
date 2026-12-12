@@ -13,7 +13,13 @@ import LoginScreen from '../screens/Auth/LoginScreen';
 import RegisterScreen from '../screens/Auth/RegisterScreen';
 import ProfileScreen from '../screens/Profile/ProfileScreen';
 import EditProfileScreen from '../screens/Profile/EditProfileScreen';
-import { CartScreen, FavoritesScreen, HomeScreen, MessagesScreen } from '../screens/Placeholder/PlaceholderScreen';
+import { CartScreen, FavoritesScreen, MessagesScreen } from '../screens/Placeholder/PlaceholderScreen';
+import HomeScreen from '../screens/Products/HomeScreen';
+import CatalogScreen from '../screens/Products/CatalogScreen';
+import ProductDetailsScreen from '../screens/Products/ProductDetailsScreen';
+import AddProductScreen from '../screens/Products/AddProductScreen';
+import EditProductScreen from '../screens/Products/EditProductScreen';
+import MyProductsScreen from '../screens/Products/MyProductsScreen';
 import TabBar from '../components/TabBar';
 import { COLORS } from '../utils/theme';
 
@@ -50,6 +56,12 @@ function AppStack() {
     <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
       <Stack.Screen name="MainTabs" component={MainTabs} />
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+      {/* Étudiant 2 – catalogue et annonces */}
+      <Stack.Screen name="Catalog" component={CatalogScreen} />
+      <Stack.Screen name="ProductDetails" component={ProductDetailsScreen} />
+      <Stack.Screen name="AddProduct" component={AddProductScreen} options={{ animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="EditProduct" component={EditProductScreen} />
+      <Stack.Screen name="MyProducts" component={MyProductsScreen} />
     </Stack.Navigator>
   );
 }

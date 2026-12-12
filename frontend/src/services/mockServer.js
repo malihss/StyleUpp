@@ -125,3 +125,9 @@ export const mockApi = {
     return { message: 'Déconnecté' };
   },
 };
+
+// Utilisé par les autres faux services (produits, ...) pour connaître l'utilisateur connecté.
+export async function getMockUser(token) {
+  const db = await loadDb();
+  return publicUser(userFromToken(db, token));
+}

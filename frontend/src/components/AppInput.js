@@ -3,17 +3,26 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, RADIUS } from '../utils/theme';
 
-export default function AppInput({ label, error, secure = false, icon, locked = false, style, ...inputProps }) {
+export default function AppInput({ label, error, secure = false, icon, locked = false, multiline = false, style, ...inputProps }) {
   const [hidden, setHidden] = useState(secure);
   const [focused, setFocused] = useState(false);
 
   return (
     <View style={[styles.wrapper, style]}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
-      <View style={[styles.field, focused && styles.fieldFocused, error && styles.fieldError, locked && styles.fieldLocked]}>
+      <View
+        style={[
+          styles.field,
+          multiline && styles.fieldMultiline,
+          focused && styles.fieldFocused,
+          error && styles.fieldError,
+          locked && styles.fieldLocked,
+        ]}
+      >
         {icon ? <Ionicons name={icon} size={18} color={COLORS.textMuted} style={styles.icon} /> : null}
         <TextInput
-          style={[styles.input, locked && { color: COLORS.textMuted }]}
+          style={[styles.input, multiline && styles.inputMultiline, locked && { color: COLORS.textMuted }]}
+          multiline={multiline}
           placeholderTextColor={COLORS.placeholder}
           secureTextEntry={hidden}
           editable={!locked}
@@ -49,7 +58,9 @@ const styles = StyleSheet.create({
   fieldFocused: { borderColor: COLORS.primary, backgroundColor: COLORS.white },
   fieldError: { borderColor: COLORS.error },
   fieldLocked: { opacity: 0.85 },
+  fieldMultiline: { height: undefined, minHeight: 104, alignItems: 'flex-start', paddingVertical: 12 },
   icon: { marginRight: 10 },
-  input: { flex: 1, minWidth: 0, fontFamily: FONTS.regular, fontSize: 14, color: COLORS.text, height: '100%' },
+  input: { flex: 1, minWidth: 0, outlineStyle: 'none', fontFamily: FONTS.regular, fontSize: 14, color: COLORS.text, height: '100%' },
+  inputMultiline: { height: undefined, minHeight: 78 },
   error: { fontFamily: FONTS.regular, color: COLORS.error, fontSize: 12, marginTop: 5, marginLeft: 4 },
 });

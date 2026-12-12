@@ -1,0 +1,16 @@
+{
+  "name": "styleup-backend",
+  "version": "1.0.0",
+  "description": "API REST StyleUp - module authentification et profil (Étudiant 1)",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.3.0"
+  },
+  "private": true
+}

@@ -1,5 +1,6 @@
 // Routes REST du catalogue et des annonces (Étudiant 2).
 const crypto = require('crypto');
+const channel3 = require('./channel3');
 const fs = require('fs');
 const path = require('path');
 
@@ -19,30 +20,27 @@ const MAX_PHOTOS = 4;
 const UPLOAD_DIR = path.join(__dirname, 'uploads');
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString();
 
-// Annonces de démonstration (identiques au mode mock de l'app)
+// 30 annonces de démonstration (identiques au mode mock de l'app) – photos ajoutées via Channel3
+const SEED = require('./data/seedProducts.json');
 function seedProducts(demoUserId) {
-  return [
-    ['Trench coat beige', 'vestes', 'M', 'beige', 'tres-bon', 690, demoUserId, 'Sara Demo', 'Trench classique ceinturé, parfait pour la mi-saison.', 1],
-    ['Robe longue satinée', 'robes', 'S', 'bordeaux', 'neuf', 450, 'u_seed1', 'Leila Amrani', 'Robe de soirée fluide, portée une seule fois.', 2],
-    ['Blazer business', 'vestes', 'L', 'marron', 'tres-bon', 520, 'u_seed2', 'Yasmine Bennani', 'Blazer coupe ajustée, tissu de qualité.', 3],
-    ['Chemise blanche oversize', 'hauts', 'M', 'blanc', 'bon', 120, demoUserId, 'Sara Demo', 'Chemise en coton, coupe ample.', 4],
-    ['Jean wide leg', 'pantalons', '38', 'bleu', 'tres-bon', 180, 'u_seed1', 'Leila Amrani', 'Jean taille haute jambe large.', 5],
-    ['Escarpins vernis', 'chaussures', '38', 'noir', 'bon', 250, 'u_seed2', 'Yasmine Bennani', 'Talon 8 cm, très confortables.', 6],
-    ['Pull en maille', 'hauts', 'S', 'rose', 'neuf', 160, 'u_seed1', 'Leila Amrani', 'Pull doux et chaud, jamais porté.', 7],
-    ['Pantalon tailleur', 'pantalons', 'M', 'noir', 'tres-bon', 210, 'u_seed2', 'Yasmine Bennani', 'Pantalon droit à pinces.', 8],
-    ['Sac à main cuir', 'accessoires', 'Unique', 'marron', 'bon', 380, demoUserId, 'Sara Demo', 'Sac en cuir véritable, quelques marques d’usage.', 9],
-    ['Robe d’été fleurie', 'robes', 'M', 'vert', 'bon', 140, 'u_seed2', 'Yasmine Bennani', 'Robe légère, idéale pour l’été.', 10],
-    ['Baskets blanches', 'chaussures', '40', 'blanc', 'tres-bon', 300, 'u_seed1', 'Leila Amrani', 'Baskets en cuir, très peu portées.', 11],
-    ['Lunettes de soleil', 'accessoires', 'Unique', 'noir', 'neuf', 95, 'u_seed2', 'Yasmine Bennani', 'Monture oversize, protection UV400.', 12],
-  ].map(([title, category, size, color, condition, price, sellerId, sellerName, description, age], i) => ({
-    id: `p_seed_${i + 1}`,
-    title, description, price, category, size, color, condition,
+  return SEED.map(({ ageDays, ...p }) => ({
+    ...p,
+    sellerId: p.sellerId === 'u_demo' ? demoUserId : p.sellerId,
     images: [],
-    sellerId, sellerName,
-    createdAt: daysAgo(age),
-    updatedAt: daysAgo(age),
+    createdAt: daysAgo(ageDays),
+    updatedAt: daysAgo(ageDays),
   }));
 }
+
+const CATEGORY_PHOTO_QUERIES = {
+  robes: 'dresses on hangers',
+  hauts: 'folded sweaters shelf',
+  pantalons: 'jeans stack',
+  vestes: 'coats on clothing rack',
+  chaussures: 'women shoes collection',
+  accessoires: 'handbags and accessories',
+};
+const BANNER_PHOTO_QUERY = 'wardrobe clothing rack boutique';
 
 const normalize = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const csv = (v) => (v ? String(v).split(',').map((x) => x.trim()).filter(Boolean) : []);
@@ -117,6 +115,45 @@ module.exports = function registerProductRoutes(app, { loadDb, saveDb, requireAu
     }
     return product;
   };
+
+  // Photos réelles (Channel3) pour les annonces de démo qui n'en ont pas encore. Lancé au démarrage, en arrière-plan.
+  (async () => {
+    if (!channel3.isConfigured()) {
+      console.log('ℹ️  Pas de CHANNEL3_API_KEY : les annonces de démo gardent leurs illustrations.');
+      return;
+    }
+    const db = loadDb();
+    const missing = db.products.filter((p) => p.photoQuery && !p.images.length);
+    if (!missing.length) return;
+    console.log(`📸 Channel3 : recherche de photos pour ${missing.length} annonces…`);
+    const found = await channel3.searchMany(missing.map((p) => p.photoQuery));
+    const fresh = loadDb(); // relire : la base a pu changer pendant la recherche
+    let n = 0;
+    for (const p of fresh.products) {
+      if (p.photoQuery && !p.images.length && found[p.photoQuery]?.length) {
+        p.images = found[p.photoQuery];
+        n++;
+      }
+    }
+    saveDb(fresh);
+    console.log(`📸 Channel3 : ${n} annonces illustrées.`);
+  })();
+
+  // GET /api/showcase  -> photos de la bannière et des catégories (mises en cache dans db.json)
+  app.get('/api/showcase', async (_req, res) => {
+    const db = loadDb();
+    if (db.showcase?.banner) return res.json(db.showcase);
+    const ids = Object.keys(CATEGORY_PHOTO_QUERIES);
+    const found = await channel3.searchMany([BANNER_PHOTO_QUERY, ...ids.map((id) => CATEGORY_PHOTO_QUERIES[id])], 1);
+    const showcase = { banner: found[BANNER_PHOTO_QUERY]?.[0] ?? null, categories: {} };
+    ids.forEach((id) => (showcase.categories[id] = found[CATEGORY_PHOTO_QUERIES[id]]?.[0] ?? null));
+    if (showcase.banner) {
+      const latest = loadDb();
+      latest.showcase = showcase;
+      saveDb(latest);
+    }
+    res.json(showcase);
+  });
 
   // GET /api/categories
   app.get('/api/categories', (_req, res) => res.json(CATEGORIES));

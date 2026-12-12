@@ -1,4 +1,4 @@
-# StyleUp – Modules Étudiant 1 et Étudiant 2
+# StyleUp – Modules Étudiant 1 et Étudiant 2 (+ photos Channel3)
 
 | Module | Branche GitHub |
 |---|---|
@@ -50,7 +50,7 @@ StyleUp/
 Design : bordeaux `#6B1428`, titres en Playfair Display, textes en Poppins, barre d'onglets flottante.
 
 ### Mettre vos propres photos
-Les images de fond fournies sont des dégradés provisoires. Remplacez `frontend/assets/images/onboarding1.jpg`, `onboarding2.jpg` et `onboarding3.jpg` par vos photos (format portrait, **mêmes noms de fichiers**). `onboarding1.jpg` sert aussi de fond à l'en-tête des écrans Login/Register.
+Les photos actuelles sont celles fournies pour la page d'accueil. Pour les changer, remplacez `frontend/assets/images/onboarding1.jpg`, `onboarding2.jpg` et `onboarding3.jpg` par vos photos (format portrait, **mêmes noms de fichiers**). `onboarding1.jpg` sert aussi de fond à l'en-tête des écrans Login/Register.
 
 Le mot de passe n'est **jamais** stocké sur le téléphone. Côté serveur, il est haché avec scrypt.
 
@@ -71,13 +71,14 @@ Le mot de passe n'est **jamais** stocké sur le téléphone. Côté serveur, il 
 
 Le cœur ♡, « Ajouter au panier » et « Contacter le vendeur » affichent pour l'instant un message : ces boutons seront branchés par les étudiants 3 (Favoris), 4 (Panier) et 5 (Messagerie).
 
-Les annonces de démonstration n'ont pas de photo : une illustration de la catégorie s'affiche à la place. Les annonces que vous publiez montrent vos vraies photos. Avec le compte démo (Sara Demo), 3 annonces vous appartiennent : vous pouvez tester Modifier et Supprimer dessus.
+Les 30 annonces de démonstration reçoivent de vraies photos via Channel3 (voir plus bas) ; sans clé, une illustration de la catégorie s'affiche à la place. Les annonces que vous publiez montrent vos vraies photos. Avec le compte démo (Sara Demo), 3 annonces vous appartiennent : vous pouvez tester Modifier et Supprimer dessus.
 
 ### API du catalogue
 
 | Méthode | Route | Corps / paramètres | Réponse |
 |---|---|---|---|
 | GET | `/api/categories` | – | `[{ id, label }]` |
+| GET | `/api/showcase` | – | `{ banner, categories: { robes: url, … } }` – photos du dressing |
 | GET | `/api/products` | `?search=&category=&sizes=M,L&colors=noir,rose&minPrice=&maxPrice=&sort=recent\|price-asc\|price-desc` | `[product]` |
 | GET | `/api/products/:id` | – | `product` · `404` |
 | GET | `/api/users/me/products` | (Bearer) | `[product]` – mes annonces |
@@ -107,6 +108,30 @@ Les photos envoyées au backend sont enregistrées dans `backend/uploads/` (igno
 | Supprimer une annonce | Confirmation, puis disparition de la liste |
 | Ouvrir l'annonce d'un autre vendeur | Pas de boutons Modifier / Supprimer, bouton « Ajouter au panier » |
 | Couper le backend (USE_MOCK = false) | Écran d'erreur avec « Réessayer » |
+
+---
+
+## Photos réelles avec l'API Channel3
+
+Les 30 annonces de démonstration, la bannière et la section **« Le dressing »** de l'accueil utilisent de vraies photos de vêtements fournies par l'API [Channel3](https://docs.trychannel3.com) (recherche de produits de boutiques en ligne).
+
+- Chaque annonce de démo a un champ `photoQuery` (ex. `"beige trench coat woman"`). Au premier lancement, l'app (ou le backend) cherche ces mots-clés sur Channel3 et enregistre les photos trouvées. Les fois suivantes, tout vient du cache : aucun nouvel appel.
+- Sans clé, sans réseau ou si la clé est refusée, rien ne casse : les illustrations restent affichées.
+- Le premier chargement de l'accueil peut prendre quelques secondes (« Préparation du dressing… »).
+
+### Où mettre la clé
+| Mode | Fichier | Variable |
+|---|---|---|
+| App en mode démo (`USE_MOCK = true`) | `frontend/.env` | `EXPO_PUBLIC_CHANNEL3_API_KEY=...` |
+| Backend (`USE_MOCK = false`) | `backend/.env` | `CHANNEL3_API_KEY=...` |
+
+Les fichiers `.env` sont **ignorés par Git** (seuls les `.env.example` sont envoyés sur GitHub). Après avoir modifié `frontend/.env`, relancez avec `npx expo start -c`.
+
+> Note sécurité : en mode démo, la clé est intégrée à l'application. Pour une vraie mise en production, il faudrait passer uniquement par le backend (mode `USE_MOCK = false`).
+
+Pour **re-télécharger les photos** (par ex. après avoir changé les mots-clés) : en mode démo, désinstallez/réinstallez Expo Go ou videz les données de l'app ; côté backend, supprimez `backend/db.json` et relancez.
+
+Fichiers concernés : `frontend/src/services/photoService.js`, `frontend/src/data/seedProducts.js`, `frontend/src/components/products/DressingRow.js`, `backend/channel3.js`, `backend/data/seedProducts.json`.
 
 ---
 

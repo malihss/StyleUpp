@@ -2,6 +2,7 @@
 // Contrat des endpoints REST :
 //
 //   GET    /api/categories                                   -> [{ id, label }]
+//   GET    /api/showcase                                     -> { banner, categories: { robes: url, ... } }
 //   GET    /api/products?search=&category=&sizes=M,L&colors=noir&minPrice=&maxPrice=&sort=recent|price-asc|price-desc
 //                                                            -> [product]
 //   GET    /api/products/:id                                 -> product
@@ -60,6 +61,8 @@ async function uploadPhotos(photos) {
 }
 
 export const productService = {
+  getShowcase: () => (USE_MOCK ? mockProductsApi.getShowcase() : apiRequest('/showcase', { auth: false })),
+
   getCategories: () => (USE_MOCK ? mockProductsApi.getCategories() : apiRequest('/categories', { auth: false })),
 
   list: (filters) => (USE_MOCK ? mockProductsApi.list(filters) : apiRequest(`/products${toQuery(filters)}`)),

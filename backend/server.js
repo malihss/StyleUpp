@@ -9,6 +9,15 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
+// Lecture du fichier .env (clé Channel3...) sans dépendance externe
+const ENV_FILE = path.join(__dirname, '.env');
+if (fs.existsSync(ENV_FILE)) {
+  for (const line of fs.readFileSync(ENV_FILE, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+  }
+}
+
 const PORT = process.env.PORT || 4000;
 const DB_FILE = path.join(__dirname, 'db.json');
 const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 jours

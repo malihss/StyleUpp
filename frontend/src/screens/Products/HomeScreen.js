@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Avatar from '../../components/Avatar';
 import SearchBar from '../../components/products/SearchBar';
 import CategoryList from '../../components/products/CategoryList';
+import DressingRow from '../../components/products/DressingRow';
 import ProductCard from '../../components/products/ProductCard';
 import { EmptyView, ErrorView, LoadingView } from '../../components/StateView';
 import { useAuth } from '../../context/AuthContext';
@@ -17,7 +18,7 @@ import { comingSoon } from '../../utils/dialogs';
 import { COLORS, FONTS, RADIUS, SHADOW } from '../../utils/theme';
 
 const BANNER = require('../../../assets/images/onboarding2.jpg');
-const LATEST_COUNT = 6;
+const LATEST_COUNT = 8;
 
 export default function HomeScreen({ navigation }) {
   const { user } = useAuth();
@@ -25,6 +26,16 @@ export default function HomeScreen({ navigation }) {
   const [status, setStatus] = useState('loading'); // loading | ready | error
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [showcase, setShowcase] = useState({ banner: null, categories: {} });
+
+  // Photos du dressing (Channel3) : chargées à part, l'écran s'affiche même si elles échouent
+  const loadShowcase = useCallback(async () => {
+    try {
+      setShowcase(await productService.getShowcase());
+    } catch {
+      // on garde les illustrations
+    }
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -41,7 +52,8 @@ export default function HomeScreen({ navigation }) {
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load])
+      loadShowcase();
+    }, [load, loadShowcase])
   );
 
   const onRefresh = async () => {
@@ -77,7 +89,9 @@ export default function HomeScreen({ navigation }) {
           style={styles.padded}
         />
 
-        <ImageBackground source={BANNER} style={styles.banner} imageStyle={{ borderRadius: RADIUS.md + 4 }}>
+        <ImageBackground
+          source={showcase.banner ? { uri: showcase.banner } : BANNER}
+          style={styles.banner} imageStyle={{ borderRadius: RADIUS.md + 4 }}>
           <LinearGradient
             colors={['rgba(107,20,40,0.95)', 'rgba(107,20,40,0.35)']}
             start={{ x: 0, y: 0 }}
@@ -101,6 +115,11 @@ export default function HomeScreen({ navigation }) {
         <CategoryList selected={null} onSelect={(id) => openCatalog({ category: id })} />
 
         <View style={[styles.sectionRow, styles.padded, { marginTop: 22 }]}>
+          <Text style={styles.section}>Le dressing</Text>
+        </View>
+        <DressingRow photos={showcase.categories} onSelect={(id) => openCatalog({ category: id })} />
+
+        <View style={[styles.sectionRow, styles.padded, { marginTop: 22 }]}>
           <Text style={styles.section}>Nouveautés</Text>
           <Pressable onPress={() => openCatalog({})} hitSlop={8}>
             <Text style={styles.seeAll}>Voir tout</Text>
@@ -108,7 +127,7 @@ export default function HomeScreen({ navigation }) {
         </View>
 
         {status === 'loading' ? (
-          <LoadingView />
+          <LoadingView label="Préparation du dressing…" />
         ) : status === 'error' ? (
           <ErrorView message={error} onRetry={() => { setStatus('loading'); load(); }} />
         ) : products.length === 0 ? (

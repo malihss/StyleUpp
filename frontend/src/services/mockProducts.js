@@ -5,47 +5,57 @@ import { ApiError } from './api';
 import { getMockUser } from './mockServer';
 import { CATEGORIES } from '../utils/catalog';
 
-const DB_KEY = '@styleup/mock-products-v1';
+import { SEED_PRODUCTS, CATEGORY_PHOTO_QUERIES, BANNER_PHOTO_QUERY } from '../data/seedProducts';
+import { isPhotoApiConfigured, searchMany, searchPhotos } from './photoService';
+
+const DB_KEY = '@styleup/mock-products-v2';
 const delay = (ms = 450) => new Promise((r) => setTimeout(r, ms));
 const randomId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString();
 
-// Annonces de démonstration (sans photo : une illustration s'affiche à la place).
-// Les annonces de "Sara Demo" (u_demo) permettent de tester Modifier / Supprimer avec le compte démo.
-const SEED = [
-  ['Trench coat beige', 'vestes', 'M', 'beige', 'tres-bon', 690, 'u_demo', 'Sara Demo', 'Trench classique ceinturé, parfait pour la mi-saison.', 1],
-  ['Robe longue satinée', 'robes', 'S', 'bordeaux', 'neuf', 450, 'u_seed1', 'Leila Amrani', 'Robe de soirée fluide, portée une seule fois.', 2],
-  ['Blazer business', 'vestes', 'L', 'marron', 'tres-bon', 520, 'u_seed2', 'Yasmine Bennani', 'Blazer coupe ajustée, tissu de qualité.', 3],
-  ['Chemise blanche oversize', 'hauts', 'M', 'blanc', 'bon', 120, 'u_demo', 'Sara Demo', 'Chemise en coton, coupe ample.', 4],
-  ['Jean wide leg', 'pantalons', '38', 'bleu', 'tres-bon', 180, 'u_seed1', 'Leila Amrani', 'Jean taille haute jambe large.', 5],
-  ['Escarpins vernis', 'chaussures', '38', 'noir', 'bon', 250, 'u_seed2', 'Yasmine Bennani', 'Talon 8 cm, très confortables.', 6],
-  ['Pull en maille', 'hauts', 'S', 'rose', 'neuf', 160, 'u_seed1', 'Leila Amrani', 'Pull doux et chaud, jamais porté.', 7],
-  ['Pantalon tailleur', 'pantalons', 'M', 'noir', 'tres-bon', 210, 'u_seed2', 'Yasmine Bennani', 'Pantalon droit à pinces.', 8],
-  ['Sac à main cuir', 'accessoires', 'Unique', 'marron', 'bon', 380, 'u_demo', 'Sara Demo', 'Sac en cuir véritable, quelques marques d’usage.', 9],
-  ['Robe d’été fleurie', 'robes', 'M', 'vert', 'bon', 140, 'u_seed2', 'Yasmine Bennani', 'Robe légère, idéale pour l’été.', 10],
-  ['Baskets blanches', 'chaussures', '40', 'blanc', 'tres-bon', 300, 'u_seed1', 'Leila Amrani', 'Baskets en cuir, très peu portées.', 11],
-  ['Lunettes de soleil', 'accessoires', 'Unique', 'noir', 'neuf', 95, 'u_seed2', 'Yasmine Bennani', 'Monture oversize, protection UV400.', 12],
-].map(([title, category, size, color, condition, price, sellerId, sellerName, description, age], i) => ({
-  id: `p_seed_${i + 1}`,
-  title,
-  description,
-  price,
-  category,
-  size,
-  color,
-  condition,
+// 30 annonces de démonstration (voir src/data/seedProducts.js).
+// Leurs photos sont récupérées automatiquement via l'API Channel3 au premier lancement.
+const SEED = SEED_PRODUCTS.map(({ ageDays, ...p }) => ({
+  ...p,
   images: [],
-  sellerId,
-  sellerName,
-  createdAt: daysAgo(age),
-  updatedAt: daysAgo(age),
+  createdAt: daysAgo(ageDays),
+  updatedAt: daysAgo(ageDays),
 }));
+
+let enriching = null;
+
+// Ajoute de vraies photos (Channel3) aux annonces de démo qui n'en ont pas encore.
+async function enrichWithPhotos(db) {
+  if (!isPhotoApiConfigured()) return db;
+  const missing = db.products.filter((p) => p.photoQuery && !p.images.length);
+  if (!missing.length) return db;
+  if (!enriching) {
+    enriching = (async () => {
+      const found = await searchMany(missing.map((p) => p.photoQuery), 3);
+      missing.forEach((p) => {
+        if (found[p.photoQuery]?.length) p.images = found[p.photoQuery];
+      });
+      await saveDb(db);
+      return db;
+    })().finally(() => (enriching = null));
+  }
+  return enriching;
+}
+
+let photosTriedThisSession = false;
 
 async function loadDb() {
   const raw = await AsyncStorage.getItem(DB_KEY);
-  if (raw) return JSON.parse(raw);
-  const db = { products: SEED };
-  await AsyncStorage.setItem(DB_KEY, JSON.stringify(db));
+  let db = raw ? JSON.parse(raw) : null;
+  if (!db) {
+    db = { products: SEED };
+    await AsyncStorage.setItem(DB_KEY, JSON.stringify(db));
+  }
+  // Une tentative par lancement de l'app (si l'API échoue, on réessaiera au prochain lancement)
+  if (!photosTriedThisSession) {
+    photosTriedThisSession = true;
+    db = await enrichWithPhotos(db);
+  }
   return db;
 }
 const saveDb = (db) => AsyncStorage.setItem(DB_KEY, JSON.stringify(db));
@@ -95,6 +105,18 @@ async function getOwned(db, id, token) {
 }
 
 export const mockProductsApi = {
+  // Photos de la section « Le dressing » de l'accueil : { banner: url|null, categories: { robes: url, ... } }
+  async getShowcase() {
+    const ids = Object.keys(CATEGORY_PHOTO_QUERIES);
+    const [banner, ...cats] = await Promise.all([
+      searchPhotos(BANNER_PHOTO_QUERY, 1),
+      ...ids.map((id) => searchPhotos(CATEGORY_PHOTO_QUERIES[id], 1)),
+    ]);
+    const categories = {};
+    ids.forEach((id, i) => (categories[id] = cats[i][0] ?? null));
+    return { banner: banner[0] ?? null, categories };
+  },
+
   async getCategories() {
     await delay(150);
     return CATEGORIES.map(({ id, label }) => ({ id, label }));

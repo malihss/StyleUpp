@@ -1,4 +1,5 @@
 // Écran d'accueil (avant connexion) : 3 diapositives plein écran à faire glisser.
+// Photos : assets/images/onboarding1.jpg (bienvenue), 2 (vendez & achetez), 3 (faites-vous plaisir).
 // Pour mettre vos propres photos, remplacez assets/images/onboarding1.jpg, 2.jpg et 3.jpg (mêmes noms).
 import React, { useRef, useState } from 'react';
 import { FlatList, ImageBackground, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -25,8 +26,8 @@ const SLIDES = [
   {
     key: '3',
     image: require('../../../assets/images/onboarding3.jpg'),
-    title: 'CRÉEZ VOS\nTENUES',
-    text: 'Associez vos pièces favorites, enregistrez vos looks et inspirez la communauté.',
+    title: 'FAITES-VOUS\nPLAISIR',
+    text: 'Ajoutez vos coups de cœur au panier, créez vos tenues et recevez vos pièces chez vous.',
   },
 ];
 

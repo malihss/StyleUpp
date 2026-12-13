@@ -10,16 +10,18 @@ import ProductCard from '../../components/products/ProductCard';
 import FilterModal from '../../components/products/FilterModal';
 import Chip from '../../components/Chip';
 import { EmptyView, ErrorView, LoadingView } from '../../components/StateView';
+import FeedbackToast from '../../components/FeedbackToast';
 import { useAuth } from '../../context/AuthContext';
+import { useFavoritesOutfits } from '../../context/FavoritesOutfitsContext';
 import { productService } from '../../services/productService';
 import { EMPTY_FILTERS, SORTS, categoryById, colorById, countActiveFilters } from '../../utils/catalog';
-import { comingSoon } from '../../utils/dialogs';
 import { COLORS, FONTS } from '../../utils/theme';
 
 const SEARCH_DELAY_MS = 400;
 
 export default function CatalogScreen({ navigation, route }) {
   const { user } = useAuth();
+  const { isFavorite, toggleFavorite, feedback, clearFeedback } = useFavoritesOutfits();
   const params = route.params ?? {};
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
@@ -137,6 +139,7 @@ export default function CatalogScreen({ navigation, route }) {
     <View style={styles.root}>
       <StatusBar style="dark" />
       <ScreenHeader title="Catalogue" onBack={navigation.canGoBack() ? navigation.goBack : undefined} />
+      <FeedbackToast feedback={feedback} onDismiss={clearFeedback} style={{ marginHorizontal: 18, marginBottom: 8 }} />
 
       <FlatList
         data={status === 'ready' ? products : []}
@@ -152,8 +155,9 @@ export default function CatalogScreen({ navigation, route }) {
           <ProductCard
             product={item}
             isMine={item.sellerId === user?.id}
+            isFavorite={isFavorite(item.id)}
             onPress={() => navigation.navigate('ProductDetails', { id: item.id })}
-            onFavoritePress={() => comingSoon('Favoris', "l'Étudiant 3")}
+            onFavoritePress={() => toggleFavorite(item).catch(() => {})}
             style={styles.item}
           />
         )}

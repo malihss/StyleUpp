@@ -10,7 +10,9 @@ import { RoundButton } from '../../components/ScreenHeader';
 import AppButton from '../../components/AppButton';
 import Avatar from '../../components/Avatar';
 import { ErrorView, LoadingView } from '../../components/StateView';
+import FeedbackToast from '../../components/FeedbackToast';
 import { useAuth } from '../../context/AuthContext';
+import { useFavoritesOutfits } from '../../context/FavoritesOutfitsContext';
 import { productService } from '../../services/productService';
 import { categoryById, colorById, conditionById, formatPrice } from '../../utils/catalog';
 import { comingSoon, confirmAction, showMessage } from '../../utils/dialogs';
@@ -58,6 +60,7 @@ function Attribute({ label, children }) {
 export default function ProductDetailsScreen({ navigation, route }) {
   const { id } = route.params;
   const { user } = useAuth();
+  const { isFavorite, toggleFavorite, feedback, clearFeedback } = useFavoritesOutfits();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [product, setProduct] = useState(null);
@@ -178,9 +181,20 @@ export default function ProductDetailsScreen({ navigation, route }) {
       <SafeAreaView edges={['top']} style={styles.overlay} pointerEvents="box-none">
         <RoundButton icon="chevron-back" onPress={navigation.goBack} label="Retour" />
         {!isMine ? (
-          <RoundButton icon="heart-outline" color={COLORS.primary} label="Favori" onPress={() => comingSoon('Favoris', "l'Étudiant 3")} />
+          <RoundButton
+            icon={isFavorite(product.id) ? 'heart' : 'heart-outline'}
+            color={COLORS.primary}
+            label={isFavorite(product.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+            onPress={() => toggleFavorite(product).catch(() => {})}
+          />
         ) : null}
       </SafeAreaView>
+
+      <FeedbackToast
+        feedback={feedback}
+        onDismiss={clearFeedback}
+        style={{ position: 'absolute', left: 18, right: 18, bottom: Math.max(insets.bottom, 14) + 74 }}
+      />
 
       {/* Barre d'actions en bas */}
       <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 14) }]}>

@@ -5,6 +5,7 @@ import { useFonts } from 'expo-font';
 import { PlayfairDisplay_600SemiBold, PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display';
 import { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold } from '@expo-google-fonts/poppins';
 import { AuthProvider } from './src/context/AuthContext';
+import { FavoritesOutfitsProvider } from './src/context/FavoritesOutfitsContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import { COLORS } from './src/utils/theme';
 
@@ -28,7 +29,9 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <AppNavigator />
+        <FavoritesOutfitsProvider>
+          <AppNavigator />
+        </FavoritesOutfitsProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

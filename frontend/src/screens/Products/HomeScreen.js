@@ -12,9 +12,10 @@ import CategoryList from '../../components/products/CategoryList';
 import DressingRow from '../../components/products/DressingRow';
 import ProductCard from '../../components/products/ProductCard';
 import { EmptyView, ErrorView, LoadingView } from '../../components/StateView';
+import FeedbackToast from '../../components/FeedbackToast';
 import { useAuth } from '../../context/AuthContext';
+import { useFavoritesOutfits } from '../../context/FavoritesOutfitsContext';
 import { productService } from '../../services/productService';
-import { comingSoon } from '../../utils/dialogs';
 import { COLORS, FONTS, RADIUS, SHADOW } from '../../utils/theme';
 
 const BANNER = require('../../../assets/images/onboarding2.jpg');
@@ -22,6 +23,7 @@ const LATEST_COUNT = 8;
 
 export default function HomeScreen({ navigation }) {
   const { user } = useAuth();
+  const { isFavorite, toggleFavorite, feedback, clearFeedback } = useFavoritesOutfits();
   const [products, setProducts] = useState([]);
   const [status, setStatus] = useState('loading'); // loading | ready | error
   const [error, setError] = useState('');
@@ -144,14 +146,17 @@ export default function HomeScreen({ navigation }) {
                 key={p.id}
                 product={p}
                 isMine={p.sellerId === user?.id}
+                isFavorite={isFavorite(p.id)}
                 onPress={() => openProduct(p)}
-                onFavoritePress={() => comingSoon('Favoris', "l'Étudiant 3")}
+                onFavoritePress={() => toggleFavorite(p).catch(() => {})}
                 style={styles.gridItem}
               />
             ))}
           </View>
         )}
       </ScrollView>
+
+      <FeedbackToast feedback={feedback} onDismiss={clearFeedback} style={styles.toast} />
 
       <Pressable style={styles.fab} onPress={() => navigation.navigate('AddProduct')} accessibilityLabel="Publier un article">
         <Ionicons name="add" size={28} color={COLORS.white} />
@@ -186,6 +191,7 @@ const styles = StyleSheet.create({
   seeAll: { fontFamily: FONTS.medium, fontSize: 12.5, color: COLORS.primary },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', paddingHorizontal: 18 },
   gridItem: { width: '48%', marginBottom: 14 },
+  toast: { position: 'absolute', top: 58, left: 18, right: 18, zIndex: 20 },
   fab: {
     position: 'absolute',
     right: 22,

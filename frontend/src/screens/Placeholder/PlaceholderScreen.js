@@ -20,7 +20,6 @@ function Placeholder({ icon, title, owner, greet = false }) {
 }
 
 export const CartScreen = () => <Placeholder icon="cart-outline" title="Panier" owner="Étudiant 4" />;
-export const FavoritesScreen = () => <Placeholder icon="heart-outline" title="Favoris" owner="Étudiant 3" />;
 export const MessagesScreen = () => <Placeholder icon="chatbubbles-outline" title="Messages" owner="Étudiant 5" />;
 
 const styles = StyleSheet.create({

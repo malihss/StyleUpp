@@ -185,6 +185,9 @@ app.put('/api/users/me/password', requireAuth, (req, res) => {
 // ---------- Catalogue & annonces (Étudiant 2) ----------
 require('./products')(app, { loadDb, saveDb, requireAuth });
 
+// ---------- Favoris & tenues (Étudiant 3) ----------
+require('./favoritesOutfits')(app, { loadDb, saveDb, requireAuth });
+
 app.use((_req, res) => res.status(404).json({ message: 'Route introuvable.' }));
 
 app.listen(PORT, '0.0.0.0', () => {

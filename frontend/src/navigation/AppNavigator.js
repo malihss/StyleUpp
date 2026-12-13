@@ -13,7 +13,11 @@ import LoginScreen from '../screens/Auth/LoginScreen';
 import RegisterScreen from '../screens/Auth/RegisterScreen';
 import ProfileScreen from '../screens/Profile/ProfileScreen';
 import EditProfileScreen from '../screens/Profile/EditProfileScreen';
-import { CartScreen, FavoritesScreen, MessagesScreen } from '../screens/Placeholder/PlaceholderScreen';
+import { CartScreen, MessagesScreen } from '../screens/Placeholder/PlaceholderScreen';
+import FavoritesScreen from '../screens/Favorites/FavoritesScreen';
+import OutfitCreatorScreen from '../screens/Outfits/OutfitCreatorScreen';
+import MyOutfitsScreen from '../screens/Outfits/MyOutfitsScreen';
+import OutfitDetailsScreen from '../screens/Outfits/OutfitDetailsScreen';
 import HomeScreen from '../screens/Products/HomeScreen';
 import CatalogScreen from '../screens/Products/CatalogScreen';
 import ProductDetailsScreen from '../screens/Products/ProductDetailsScreen';
@@ -62,6 +66,10 @@ function AppStack() {
       <Stack.Screen name="AddProduct" component={AddProductScreen} options={{ animation: 'slide_from_bottom' }} />
       <Stack.Screen name="EditProduct" component={EditProductScreen} />
       <Stack.Screen name="MyProducts" component={MyProductsScreen} />
+      {/* Étudiant 3 – favoris et tenues */}
+      <Stack.Screen name="MyOutfits" component={MyOutfitsScreen} />
+      <Stack.Screen name="OutfitCreator" component={OutfitCreatorScreen} options={{ animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="OutfitDetails" component={OutfitDetailsScreen} />
     </Stack.Navigator>
   );
 }

@@ -6,6 +6,7 @@ import { PlayfairDisplay_600SemiBold, PlayfairDisplay_700Bold } from '@expo-goog
 import { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold } from '@expo-google-fonts/poppins';
 import { AuthProvider } from './src/context/AuthContext';
 import { FavoritesOutfitsProvider } from './src/context/FavoritesOutfitsContext';
+import { CartProvider } from './src/context/CartContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import { COLORS } from './src/utils/theme';
 
@@ -30,7 +31,9 @@ export default function App() {
     <SafeAreaProvider>
       <AuthProvider>
         <FavoritesOutfitsProvider>
-          <AppNavigator />
+          <CartProvider>
+            <AppNavigator />
+          </CartProvider>
         </FavoritesOutfitsProvider>
       </AuthProvider>
     </SafeAreaProvider>

@@ -3,6 +3,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useCart } from '../context/CartContext';
 import { COLORS, FONTS, SHADOW } from '../utils/theme';
 
 export const TAB_META = {
@@ -15,6 +16,7 @@ export const TAB_META = {
 
 export default function TabBar({ state, navigation }) {
   const insets = useSafeAreaInsets();
+  const { lineCount } = useCart(); // pastille du panier
   return (
     <View style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) }]}>
       {state.routes.map((route, index) => {
@@ -31,7 +33,7 @@ export default function TabBar({ state, navigation }) {
             style={[styles.item, focused && styles.itemActive]}
             accessibilityRole="tab"
             accessibilityState={{ selected: focused }}
-            accessibilityLabel={meta.label}
+            accessibilityLabel={route.name === 'Cart' && lineCount > 0 ? `${meta.label}, ${lineCount} article${lineCount > 1 ? 's' : ''}` : meta.label}
           >
             <Ionicons
               name={focused ? meta.icon : `${meta.icon}-outline`}
@@ -39,6 +41,11 @@ export default function TabBar({ state, navigation }) {
               color={focused ? COLORS.primary : COLORS.white}
             />
             {focused ? <Text style={styles.label}>{meta.label}</Text> : null}
+            {route.name === 'Cart' && lineCount > 0 ? (
+              <View style={[styles.badge, focused && styles.badgeFocused]}>
+                <Text style={[styles.badgeText, focused && { color: COLORS.white }]}>{lineCount > 9 ? '9+' : lineCount}</Text>
+              </View>
+            ) : null}
           </Pressable>
         );
       })}
@@ -63,4 +70,7 @@ const styles = StyleSheet.create({
   item: { height: 48, minWidth: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' },
   itemActive: { backgroundColor: COLORS.white, paddingHorizontal: 16 },
   label: { fontFamily: FONTS.semibold, fontSize: 12.5, color: COLORS.primary, marginLeft: 6 },
+  badge: { position: 'absolute', top: 2, right: 0, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: COLORS.white, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  badgeFocused: { backgroundColor: COLORS.primary, top: 0, right: 2 },
+  badgeText: { fontFamily: FONTS.semibold, fontSize: 10, color: COLORS.primary },
 });

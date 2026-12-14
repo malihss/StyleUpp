@@ -1,9 +1,10 @@
-# StyleUp – Modules Étudiant 1 et Étudiant 2 (+ photos Channel3)
+# StyleUp – Modules Étudiants 1, 2, 3 et 4 (+ photos Channel3)
 
 | Module | Branche GitHub |
 |---|---|
 | Étudiant 1 – Authentification, profil, stockage local | `feature/auth-profile` |
 | Étudiant 2 – Catalogue, recherche, publication des vêtements | `feature/catalog-products` |
+| Étudiant 4 – Panier et commandes | `feature/cart-orders` |
 
 ## Contenu
 
@@ -24,7 +25,9 @@ StyleUp/
 │       │   ├── Profile/      ProfileScreen, EditProfileScreen
 │       │   ├── Products/     HomeScreen, CatalogScreen, ProductDetailsScreen,
 │       │   │                 AddProductScreen, EditProductScreen, MyProductsScreen
-│       │   └── Placeholder/  écrans temporaires Panier, Favoris, Messages
+│       │   ├── Cart/         CartScreen, CheckoutScreen, OrderConfirmationScreen (Étudiant 4)
+│       │   ├── Orders/       MyOrdersScreen, OrderDetailsScreen (Étudiant 4)
+│       │   └── Placeholder/  écran temporaire Messages
 │       ├── services/         config.js, api.js, authService.js, mockServer.js,
 │       │                     productService.js, mockProducts.js
 │       └── utils/            validation.js, storage.js (AsyncStorage), theme.js,
@@ -108,6 +111,87 @@ Les photos envoyées au backend sont enregistrées dans `backend/uploads/` (igno
 | Supprimer une annonce | Confirmation, puis disparition de la liste |
 | Ouvrir l'annonce d'un autre vendeur | Pas de boutons Modifier / Supprimer, bouton « Ajouter au panier » |
 | Couper le backend (USE_MOCK = false) | Écran d'erreur avec « Réessayer » |
+
+---
+
+## Étudiant 4 – Panier et commandes
+
+| Mission | Où |
+|---|---|
+| Écran Panier : articles sélectionnés, retrait, vider, total, pastille sur l'onglet | `screens/Cart/CartScreen.js`, `components/cart/CartItemRow.js`, `PriceSummary.js`, `components/TabBar.js` |
+| Bouton « Ajouter au panier » (devient « Voir mon panier ») | `screens/Products/ProductDetailsScreen.js` |
+| Total du panier (sous-total + livraison, offerte dès 500 DH) | `utils/orderUtils.js` (`computeTotals`) |
+| Validation de commande : livraison, paiement, récapitulatif | `screens/Cart/CheckoutScreen.js` |
+| Enregistrement via l'API REST + confirmation | `services/cartOrdersService.js`, `screens/Cart/OrderConfirmationScreen.js` |
+| Historique des commandes + filtres (Toutes / En cours / Livrées / Annulées) | `screens/Orders/MyOrdersScreen.js`, `components/orders/OrderCard.js` |
+| Détail d'une commande : suivi du statut, articles, adresse, paiement, annulation | `screens/Orders/OrderDetailsScreen.js`, `OrderTimeline.js`, `StatusBadge.js` |
+| Gestion d'erreurs : réseau, panier vide, articles indisponibles, paiement refusé | voir « Cas d'erreur » ci-dessous |
+| Paiement simulé | `simulatePayment` dans `services/cartOrdersService.js` |
+| État global du panier (Context API) | `context/CartContext.js` |
+| Backend REST | `backend/cartOrders.js` (+ 1 ligne dans `server.js`) |
+
+### Choix de conception
+- **Pas de quantité.** StyleUp est une plateforme d'occasion : chaque annonce est une pièce **unique**. La quantité est donc toujours 1 et l'écran Panier permet d'**ajouter** (depuis la fiche produit) et de **retirer** des articles. L'option « modifier la quantité » n'est volontairement pas retenue.
+- **Un article est « indisponible »** s'il a été supprimé par son vendeur, déjà acheté dans une commande non annulée, ou s'il appartient à l'acheteur. Annuler une commande remet ses articles en vente.
+- **Les lignes de commande sont figées** (titre, prix, photo copiés à l'achat) : l'historique reste exact même si l'annonce est modifiée ou supprimée.
+- **Paiement simulé** : aucune donnée de carte n'est envoyée ni stockée ; l'API reçoit seulement le mode de paiement et les 4 derniers chiffres. Carte `4242 4242 4242 4242` = acceptée ; `4000 0000 0000 0002` = refusée par la banque simulée. « Paiement à la livraison » reste « à régler » jusqu'à la livraison.
+- **Statuts** : `pending` (En attente) → `confirmed` (Confirmée) → `shipped` (Expédiée) → `delivered` (Livrée), ou `cancelled` (Annulée) tant que la commande n'est pas expédiée. Il n'y a pas encore d'espace vendeur : le bouton « Simuler : passer à… » (mode démonstration) fait avancer le statut.
+
+### API du panier et des commandes (Bearer requis)
+
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET | `/api/cart` | – | `cart` |
+| POST | `/api/cart` | `{ productId }` | `201 cart` · `200` déjà présent · `400` propre annonce · `404` introuvable · `409` déjà vendu |
+| DELETE | `/api/cart/:productId` | – | `cart` |
+| DELETE | `/api/cart` | – | `cart` vidé |
+| POST | `/api/orders` | `{ shipping: { fullName, phone, address, city }, payment: { method: 'card' ou 'cash', last4? } }` | `201 order` · `400` panier vide / champ invalide · `409 { unavailable: [...] }` |
+| GET | `/api/orders` | – | `[order]` (récentes d'abord) |
+| GET | `/api/orders/:id` | – | `order` · `403` · `404` |
+| PATCH | `/api/orders/:id/cancel` | – | `order` · `409` si déjà expédiée |
+| POST | `/api/orders/:id/advance` | – | `order` (simulation du changement de statut) |
+
+`cart = { items: [{ productId, title, price, image, size, color, category, sellerName, addedAt, available, reason, message }], itemCount, unavailableCount, subtotal, shipping, total, missingForFreeShipping }`
+`order = { id, orderNumber, items, itemCount, subtotal, shipping, total, status, shippingAddress, payment, history: [{ status, at }], createdAt, updatedAt }`
+`reason` : `deleted` · `sold` · `own`. Les articles indisponibles ne sont jamais comptés dans les totaux.
+
+### Cas d'erreur gérés
+
+| Situation | Comportement |
+|---|---|
+| Panier vide | Écran « Votre panier est vide » avec bouton vers le catalogue ; pas de bouton de commande ; Checkout affiche « Aucun article à commander » ; l'API répond `400` |
+| Article supprimé / vendu pendant que l'on a le panier ouvert | Ligne grisée et barrée avec le motif, exclue du total, bouton « Retirer les articles indisponibles », commande bloquée (côté app puis `409` côté API) |
+| Ajout d'un article déjà vendu ou supprimé | Message d'erreur, le panier n'est pas modifié |
+| Réseau coupé / serveur injoignable / délai dépassé | Chargement : écran d'erreur avec « Réessayer » ; panier déjà affiché : bandeau d'erreur ; commande : « votre commande n'a pas été enregistrée et aucun montant n'a été débité », formulaire conservé |
+| Carte refusée | Bandeau d'erreur, on peut changer de carte ou choisir le paiement à la livraison |
+| Double appui sur « Payer » | Un seul envoi (verrou) |
+
+### Tests
+
+```bash
+cd backend  && npm install && npm test      # 18 tests API (15 panier/commandes + 3 favoris)
+cd frontend && npm install && npm test      # 20 tests (totaux, statuts, validation adresse/carte, Luhn, filtres)
+```
+
+### Tests manuels (Étudiant 4)
+
+| Test | Résultat attendu |
+|---|---|
+| Ouvrir le panier sans article | « Votre panier est vide » + bouton « Découvrir le catalogue » |
+| Fiche d'une annonce d'un autre vendeur > « Ajouter au panier » | Message de confirmation, pastille « 1 » sur l'onglet, bouton « Voir mon panier » |
+| Ajouter une 2ᵉ annonce | Sous-total additionné ; livraison 30 DH sous 500 DH, « Offerte » à partir de 500 DH |
+| Ajouter sa propre annonce | « Vous ne pouvez pas acheter votre propre annonce. » |
+| Corbeille d'un article / « Vider le panier » | Article retiré, total recalculé / confirmation puis panier vide |
+| Passer la commande avec champs vides | Erreurs sous chaque champ + bandeau |
+| Carte 4242… + adresse valide | Paiement simulé puis écran de confirmation avec n° `SU-AAAAMMJJ-xxxx` ; panier vidé |
+| Carte 4000 0000 0000 0002 | « Paiement refusé par la banque », aucune commande créée |
+| Paiement à la livraison | Commande créée, paiement « À régler à la livraison » |
+| Profil > Mes commandes | Commande listée, filtres avec compteurs |
+| Détail > « Simuler : passer à… » ×3 | Suivi mis à jour (Confirmée, Expédiée, Livrée) ; l'annulation disparaît dès l'expédition |
+| Détail > « Annuler la commande » | Statut « Annulée », paiement carte « Remboursé », l'article redevient achetable |
+| Couper le backend (`USE_MOCK = false`) | Écran d'erreur avec « Réessayer » ; sur Checkout, bandeau et formulaire conservé |
+
+> Intégration à prévoir avec l'Étudiant 2 : le catalogue n'écarte pas encore les articles déjà vendus. Ils restent visibles mais ne peuvent plus être ajoutés au panier (message « déjà vendu »). Pour les masquer, filtrer sur les `productId` des commandes non annulées dans `GET /api/products`.
 
 ---
 

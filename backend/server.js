@@ -1,4 +1,4 @@
-// API REST StyleUp – Authentification & Profil (Étudiant 1) + Catalogue (Étudiant 2, voir products.js)
+// API REST StyleUp – Authentification & Profil (Étudiant 1) + Catalogue (Étudiant 2, voir products.js) + Panier/Commandes (Étudiant 4, voir cartOrders.js)
 // Lancement : npm install && npm start   ->   http://localhost:4000/api
 // Les données sont enregistrées dans db.json (créé automatiquement).
 // Les mots de passe sont hachés avec scrypt (jamais stockés en clair).
@@ -187,6 +187,9 @@ require('./products')(app, { loadDb, saveDb, requireAuth });
 
 // ---------- Favoris & tenues (Étudiant 3) ----------
 require('./favoritesOutfits')(app, { loadDb, saveDb, requireAuth });
+
+// ---------- Panier & commandes (Étudiant 4) ----------
+require('./cartOrders')(app, { loadDb, saveDb, requireAuth });
 
 app.use((_req, res) => res.status(404).json({ message: 'Route introuvable.' }));
 

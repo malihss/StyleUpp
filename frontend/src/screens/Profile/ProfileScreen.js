@@ -125,6 +125,16 @@ export default function ProfileScreen({ navigation }) {
           </Pressable>
           <Pressable
             style={({ pressed }) => [styles.card, { marginTop: 10 }, pressed && { opacity: 0.8 }]}
+            onPress={() => navigation.navigate('MyOrders')}
+          >
+            <View style={styles.row}>
+              <IconBubble name="receipt-outline" />
+              <Text style={[styles.rowTitle, { flex: 1 }]}>Mes commandes</Text>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+            </View>
+          </Pressable>
+          <Pressable
+            style={({ pressed }) => [styles.card, { marginTop: 10 }, pressed && { opacity: 0.8 }]}
             onPress={() => navigation.navigate('MyOutfits')}
           >
             <View style={styles.row}>

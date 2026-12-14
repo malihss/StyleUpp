@@ -13,6 +13,7 @@ import { ErrorView, LoadingView } from '../../components/StateView';
 import FeedbackToast from '../../components/FeedbackToast';
 import { useAuth } from '../../context/AuthContext';
 import { useFavoritesOutfits } from '../../context/FavoritesOutfitsContext';
+import { useCart } from '../../context/CartContext';
 import { productService } from '../../services/productService';
 import { categoryById, colorById, conditionById, formatPrice } from '../../utils/catalog';
 import { comingSoon, confirmAction, showMessage } from '../../utils/dialogs';
@@ -61,6 +62,8 @@ export default function ProductDetailsScreen({ navigation, route }) {
   const { id } = route.params;
   const { user } = useAuth();
   const { isFavorite, toggleFavorite, feedback, clearFeedback } = useFavoritesOutfits();
+  const { isInCart, addToCart, feedback: cartFeedback, clearFeedback: clearCartFeedback } = useCart();
+  const [adding, setAdding] = useState(false);
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [product, setProduct] = useState(null);
@@ -83,6 +86,17 @@ export default function ProductDetailsScreen({ navigation, route }) {
       load();
     }, [load])
   );
+
+  const onAddToCart = async () => {
+    setAdding(true);
+    try {
+      await addToCart(product);
+    } catch {
+      // le message d'erreur est affiché dans le toast (article vendu, supprimé, réseau...)
+    } finally {
+      setAdding(false);
+    }
+  };
 
   const onDelete = async () => {
     const ok = await confirmAction({
@@ -191,8 +205,8 @@ export default function ProductDetailsScreen({ navigation, route }) {
       </SafeAreaView>
 
       <FeedbackToast
-        feedback={feedback}
-        onDismiss={clearFeedback}
+        feedback={cartFeedback || feedback}
+        onDismiss={cartFeedback ? clearCartFeedback : clearFeedback}
         style={{ position: 'absolute', left: 18, right: 18, bottom: Math.max(insets.bottom, 14) + 74 }}
       />
 
@@ -209,12 +223,17 @@ export default function ProductDetailsScreen({ navigation, route }) {
             />
           </>
         ) : (
-          <AppButton
-            title="Ajouter au panier"
-            icon="cart-outline"
-            onPress={() => comingSoon('Panier', "l'Étudiant 4")}
-            style={{ flex: 1 }}
-          />
+          isInCart(product.id) ? (
+            <AppButton
+              title="Voir mon panier"
+              icon="cart"
+              variant="outline"
+              onPress={() => navigation.navigate('MainTabs', { screen: 'Cart' })}
+              style={{ flex: 1 }}
+            />
+          ) : (
+            <AppButton title="Ajouter au panier" icon="cart-outline" onPress={onAddToCart} loading={adding} style={{ flex: 1 }} />
+          )
         )}
       </View>
     </View>

@@ -13,7 +13,12 @@ import LoginScreen from '../screens/Auth/LoginScreen';
 import RegisterScreen from '../screens/Auth/RegisterScreen';
 import ProfileScreen from '../screens/Profile/ProfileScreen';
 import EditProfileScreen from '../screens/Profile/EditProfileScreen';
-import { CartScreen, MessagesScreen } from '../screens/Placeholder/PlaceholderScreen';
+import { MessagesScreen } from '../screens/Placeholder/PlaceholderScreen';
+import CartScreen from '../screens/Cart/CartScreen';
+import CheckoutScreen from '../screens/Cart/CheckoutScreen';
+import OrderConfirmationScreen from '../screens/Cart/OrderConfirmationScreen';
+import MyOrdersScreen from '../screens/Orders/MyOrdersScreen';
+import OrderDetailsScreen from '../screens/Orders/OrderDetailsScreen';
 import FavoritesScreen from '../screens/Favorites/FavoritesScreen';
 import OutfitCreatorScreen from '../screens/Outfits/OutfitCreatorScreen';
 import MyOutfitsScreen from '../screens/Outfits/MyOutfitsScreen';
@@ -70,6 +75,11 @@ function AppStack() {
       <Stack.Screen name="MyOutfits" component={MyOutfitsScreen} />
       <Stack.Screen name="OutfitCreator" component={OutfitCreatorScreen} options={{ animation: 'slide_from_bottom' }} />
       <Stack.Screen name="OutfitDetails" component={OutfitDetailsScreen} />
+      {/* Étudiant 4 – panier et commandes */}
+      <Stack.Screen name="Checkout" component={CheckoutScreen} />
+      <Stack.Screen name="OrderConfirmation" component={OrderConfirmationScreen} options={{ gestureEnabled: false, animation: 'fade' }} />
+      <Stack.Screen name="MyOrders" component={MyOrdersScreen} />
+      <Stack.Screen name="OrderDetails" component={OrderDetailsScreen} />
     </Stack.Navigator>
   );
 }

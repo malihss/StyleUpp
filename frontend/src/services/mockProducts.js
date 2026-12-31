@@ -8,16 +8,16 @@ import { CATEGORIES } from '../utils/catalog';
 import { SEED_PRODUCTS, CATEGORY_PHOTO_QUERIES, BANNER_PHOTO_QUERY } from '../data/seedProducts';
 import { isPhotoApiConfigured, searchMany, searchPhotos } from './photoService';
 
-const DB_KEY = '@styleup/mock-products-v2';
+const DB_KEY = '@styleup/mock-products-v3'; // v3 : annonces de démo avec photos intégrées
 const delay = (ms = 450) => new Promise((r) => setTimeout(r, ms));
 const randomId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString();
 
-// 30 annonces de démonstration (voir src/data/seedProducts.js).
-// Leurs photos sont récupérées automatiquement via l'API Channel3 au premier lancement.
+// 30 annonces de démonstration (voir src/data/seedProducts.js), avec leurs photos (Unsplash).
+// Channel3 ne sert plus que pour les annonces sans photo.
 const SEED = SEED_PRODUCTS.map(({ ageDays, ...p }) => ({
   ...p,
-  images: [],
+  images: p.images || [],
   createdAt: daysAgo(ageDays),
   updatedAt: daysAgo(ageDays),
 }));
@@ -112,9 +112,11 @@ export const mockProductsApi = {
       searchPhotos(BANNER_PHOTO_QUERY, 1),
       ...ids.map((id) => searchPhotos(CATEGORY_PHOTO_QUERIES[id], 1)),
     ]);
+    // Sans Channel3 : on prend la 1re photo d'une annonce de démo de chaque catégorie
+    const firstPhoto = (category) => SEED.find((p) => (!category || p.category === category) && p.images.length)?.images[0] ?? null;
     const categories = {};
-    ids.forEach((id, i) => (categories[id] = cats[i][0] ?? null));
-    return { banner: banner[0] ?? null, categories };
+    ids.forEach((id, i) => (categories[id] = cats[i][0] ?? firstPhoto(id)));
+    return { banner: banner[0] ?? firstPhoto('vestes'), categories };
   },
 
   async getCategories() {

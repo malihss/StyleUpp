@@ -191,6 +191,9 @@ require('./favoritesOutfits')(app, { loadDb, saveDb, requireAuth });
 // ---------- Panier & commandes (Étudiant 4) ----------
 require('./cartOrders')(app, { loadDb, saveDb, requireAuth });
 
+// ---------- Messagerie & assistant StyleUp (Étudiant 5) ----------
+require('./messaging')(app, { loadDb, saveDb, requireAuth });
+
 app.use((_req, res) => res.status(404).json({ message: 'Route introuvable.' }));
 
 app.listen(PORT, '0.0.0.0', () => {

@@ -1,10 +1,12 @@
-# StyleUp – Modules Étudiants 1, 2, 3 et 4 (+ photos Channel3)
+# StyleUp – Modules Étudiants 1 à 5
 
 | Module | Branche GitHub |
 |---|---|
 | Étudiant 1 – Authentification, profil, stockage local | `feature/auth-profile` |
 | Étudiant 2 – Catalogue, recherche, publication des vêtements | `feature/catalog-products` |
+| Étudiant 3 – Favoris et tenues | `feature/outfits-favorites` |
 | Étudiant 4 – Panier et commandes | `feature/cart-orders` |
+| Étudiant 5 – Assistant StyleUp (Messages) | `feature/student-5-chatbot-clean` |
 
 ## Contenu
 
@@ -195,7 +197,19 @@ cd frontend && npm install && npm test      # 20 tests (totaux, statuts, validat
 
 ---
 
+## Étudiant 5 – Assistant StyleUp (onglet Messages)
+
+- L'onglet **Messages** ouvre l'assistant en plein écran (`screens/messaging/SmartAssistantChatScreen.js`).
+- Il répond à partir des données de l'app (catalogue, favoris, tenues, panier, commandes) et affiche les articles trouvés en cartes cliquables (`components/chat/ChatProductCard.js`).
+- **Avec le backend** (`USE_MOCK = false`) : la question part vers `POST /api/assistant` (Gemini). Mettez votre clé dans `backend/.env` : `GEMINI_API_KEY=...` (voir `backend/.env.example`).
+- **Sans backend ou sans clé Gemini** : l'assistant répond quand même, avec les règles locales de `smartAssistantService.js` (`localAnswer`).
+- Routes ajoutées au serveur : `/api/conversations…` et `/api/assistant` (`backend/messaging.js`, `backend/chatbot.js`).
+
+---
+
 ## Photos réelles avec l'API Channel3
+
+> Les 30 annonces de démo ont maintenant **leurs photos intégrées** (Unsplash, licence libre) dans `seedProducts` : elles s'affichent même si Channel3 ne répond pas. Channel3 ne sert plus que pour les annonces sans photo.
 
 Les 30 annonces de démonstration, la bannière et la section **« Le dressing »** de l'accueil utilisent de vraies photos de vêtements fournies par l'API [Channel3](https://docs.trychannel3.com) (recherche de produits de boutiques en ligne).
 

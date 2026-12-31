@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test tests/cartOrders.test.js tests/favoritesOutfits.test.js"
+    "test": "node --test \"tests/*.test.js\""
   },
   "dependencies": {
     "@google/genai": "^3.12.0",

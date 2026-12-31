@@ -12,6 +12,9 @@
 //   GET    /api/orders/:id            (Bearer) -> order | 403 | 404
 //   PATCH  /api/orders/:id/cancel     (Bearer) -> order | 409 si déjà expédiée
 //   POST   /api/orders/:id/advance    (Bearer) -> order   (SIMULATION du changement de statut)
+//   GET    /api/users/me/sales        (Bearer) -> { sales: [{ orderNumber, status, buyerName, city, title, price, originalPrice, image, size, createdAt }], count, revenue }
+//
+//   Une offre acceptée dans la messagerie fixe le prix pour l'acheteur : line.price = prix négocié, line.originalPrice = ancien prix.
 //
 //   cart  = { items: [{ productId, title, price, image, size, color, category, sellerName, addedAt, available, reason, message }],
 //             itemCount, unavailableCount, subtotal, shipping, total, missingForFreeShipping }
@@ -48,6 +51,8 @@ export const cartOrdersService = {
 
   cancelOrder: async (id) =>
     USE_MOCK ? mockCartOrdersApi.cancelOrder(await token(), id) : apiRequest(`/orders/${enc(id)}/cancel`, { method: 'PATCH' }),
+
+  listSales: async () => (USE_MOCK ? mockCartOrdersApi.listSales(await token()) : apiRequest('/users/me/sales')),
 
   advanceOrder: async (id) =>
     USE_MOCK ? mockCartOrdersApi.advanceOrder(await token(), id) : apiRequest(`/orders/${enc(id)}/advance`, { method: 'POST' }),

@@ -7,6 +7,7 @@ import { CATEGORIES } from '../utils/catalog';
 
 import { SEED_PRODUCTS, CATEGORY_PHOTO_QUERIES, BANNER_PHOTO_QUERY } from '../data/seedProducts';
 import { isPhotoApiConfigured, searchMany, searchPhotos } from './photoService';
+import { getMockSoldIds } from './mockMarket';
 
 const DB_KEY = '@styleup/mock-products-v3'; // v3 : annonces de démo avec photos intégrées
 const delay = (ms = 450) => new Promise((r) => setTimeout(r, ms));
@@ -124,10 +125,17 @@ export const mockProductsApi = {
     return CATEGORIES.map(({ id, label }) => ({ id, label }));
   },
 
+  // Catalogue public : les articles vendus n'y apparaissent plus
   async list(filters) {
     await delay();
     const db = await loadDb();
-    return applyFilters(db.products, filters);
+    const sold = await getMockSoldIds();
+    return applyFilters(db.products.filter((p) => !sold.has(p.id)), filters);
+  },
+
+  // Tous les articles, vendus compris (usage interne des faux serveurs panier / messagerie)
+  async listAll() {
+    return (await loadDb()).products;
   },
 
   async getById(id) {
@@ -135,14 +143,16 @@ export const mockProductsApi = {
     const db = await loadDb();
     const product = db.products.find((p) => p.id === id);
     if (!product) throw new ApiError('Annonce introuvable.', 404);
-    return product;
+    return { ...product, sold: (await getMockSoldIds()).has(id) };
   },
 
   async listMine(token) {
     await delay();
     const user = await getMockUser(token);
     const db = await loadDb();
-    return applyFilters(db.products.filter((p) => p.sellerId === user.id), { sort: 'recent' });
+    const sold = await getMockSoldIds();
+    const mine = db.products.filter((p) => p.sellerId === user.id).map((p) => ({ ...p, sold: sold.has(p.id) }));
+    return applyFilters(mine, { sort: 'recent' });
   },
 
   async create(token, body) {

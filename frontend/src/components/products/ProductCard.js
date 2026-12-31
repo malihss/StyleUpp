@@ -11,7 +11,11 @@ export default function ProductCard({ product, onPress, onFavoritePress, isFavor
     <Pressable onPress={onPress} style={({ pressed }) => [styles.card, pressed && { opacity: 0.9 }, style]}>
       <View style={styles.imageWrap}>
         <ProductImage product={product} />
-        {isMine ? (
+        {product.sold ? (
+          <View style={[styles.badge, { backgroundColor: COLORS.text }]}>
+            <Text style={styles.badgeText}>Vendu</Text>
+          </View>
+        ) : isMine ? (
           <View style={styles.badge}>
             <Text style={styles.badgeText}>Mon annonce</Text>
           </View>

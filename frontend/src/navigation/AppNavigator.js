@@ -14,6 +14,9 @@ import RegisterScreen from '../screens/Auth/RegisterScreen';
 import ProfileScreen from '../screens/Profile/ProfileScreen';
 import EditProfileScreen from '../screens/Profile/EditProfileScreen';
 import SmartAssistantChatScreen from '../screens/messaging/SmartAssistantChatScreen';
+import MessagesScreen from '../screens/messaging/MessagesScreen';
+import ChatScreen from '../screens/messaging/ChatScreen';
+import MySalesScreen from '../screens/Orders/MySalesScreen';
 import CartScreen from '../screens/Cart/CartScreen';
 import CheckoutScreen from '../screens/Cart/CheckoutScreen';
 import OrderConfirmationScreen from '../screens/Cart/OrderConfirmationScreen';
@@ -47,24 +50,14 @@ function AuthStack() {
   );
 }
 
-// Onglets : Accueil (Étudiant 2), Panier (4), Favoris (3), Messages = assistant StyleUp (5), Profil (1).
+// Onglets : Accueil (Étudiant 2), Panier (4), Favoris (3), Messages = conversations + assistant (5), Profil (1).
 function MainTabs() {
   return (
     <Tab.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Cart" component={CartScreen} />
       <Tab.Screen name="Favorites" component={FavoritesScreen} />
-      {/* L'assistant s'ouvre en plein écran (sinon la barre d'onglets cache la zone de saisie) */}
-      <Tab.Screen
-        name="Messages"
-        component={SmartAssistantChatScreen}
-        listeners={({ navigation }) => ({
-          tabPress: (e) => {
-            e.preventDefault();
-            navigation.navigate('Assistant');
-          },
-        })}
-      />
+      <Tab.Screen name="Messages" component={MessagesScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );
@@ -74,7 +67,10 @@ function AppStack() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
       <Stack.Screen name="MainTabs" component={MainTabs} />
+      {/* Étudiant 5 – messagerie (plein écran : la zone de saisie n'est pas cachée par les onglets) */}
       <Stack.Screen name="Assistant" component={SmartAssistantChatScreen} />
+      <Stack.Screen name="Chat" component={ChatScreen} />
+      <Stack.Screen name="MySales" component={MySalesScreen} />
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       {/* Étudiant 2 – catalogue et annonces */}
       <Stack.Screen name="Catalog" component={CatalogScreen} />

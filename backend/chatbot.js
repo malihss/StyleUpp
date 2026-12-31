@@ -113,7 +113,7 @@ async function handleAssistantAsk(req, res, loadDb) {
       ],
       config: {
         systemInstruction: SYSTEM_INSTRUCTION,
-        temperature: 0.4,
+        // Pas de « temperature » : paramètre retiré pour les modèles Gemini 3.5+
         maxOutputTokens: 800,
         responseMimeType: 'application/json',
         abortSignal: controller.signal,
@@ -144,7 +144,9 @@ async function handleAssistantAsk(req, res, loadDb) {
       generated = { answer: rawText, productIds: [] };
     }
     const answer = String(generated.answer || '').trim();
-    const recommendedProducts = getRecommendedProducts(db, generated.productIds);
+    // Articles conseillés : ceux choisis par Gemini, sinon ceux proposés par l'app (toujours vérifiés dans la base)
+    const ids = Array.isArray(generated.productIds) && generated.productIds.length ? generated.productIds : req.body?.recommendedProductIds;
+    const recommendedProducts = getRecommendedProducts(db, ids);
 
     if (!answer) {
       console.warn('[assistant] Gemini n’a pas fourni de texte utilisable.');
@@ -176,8 +178,8 @@ async function handleAssistantAsk(req, res, loadDb) {
     }
     if (status === 429) {
       console.warn('[assistant] Quota Gemini dépassé.');
-      return res.status(503).json({
-        message: error?.message || 'Quota Gemini dépassé. Vérifiez la facturation et les limites de votre projet Google AI.',
+      return res.status(502).json({
+        message: 'Quota Gemini dépassé. Vérifiez la facturation et les limites de votre projet Google AI.',
       });
     }
 
@@ -198,7 +200,11 @@ async function handleAssistantAsk(req, res, loadDb) {
     const detail = String(error?.message || error?.cause?.message || '').replace(/AIza[\w-]+/g, '[clé masquée]');
     console.warn('[assistant] Erreur réseau ou API Gemini:', status || error?.cause?.code || error?.name || 'inconnue');
     return res.status(responseStatus).json({
-      message: detail ? `Erreur Gemini (${status || 'réseau'}) : ${detail}` : 'Impossible de joindre Gemini. Vérifiez la clé et la connexion réseau du serveur.',
+      // Sans code HTTP = Gemini injoignable (réseau, DNS...) ; sinon on renvoie le détail (clé masquée)
+      message:
+        status && detail
+          ? `Erreur Gemini (${status}) : ${detail}`
+          : 'Impossible de joindre Gemini. Vérifiez la clé et la connexion réseau du serveur.',
     });
 
   } finally {

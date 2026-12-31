@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useCart } from '../context/CartContext';
+import { useMessages } from '../context/MessagesContext';
 import { COLORS, FONTS, SHADOW } from '../utils/theme';
 
 export const TAB_META = {
@@ -17,6 +18,8 @@ export const TAB_META = {
 export default function TabBar({ state, navigation }) {
   const insets = useSafeAreaInsets();
   const { lineCount } = useCart(); // pastille du panier
+  const { unreadCount } = useMessages(); // pastille des messages non lus
+  const badges = { Cart: lineCount, Messages: unreadCount };
   return (
     <View style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) }]}>
       {state.routes.map((route, index) => {
@@ -33,7 +36,13 @@ export default function TabBar({ state, navigation }) {
             style={[styles.item, focused && styles.itemActive]}
             accessibilityRole="tab"
             accessibilityState={{ selected: focused }}
-            accessibilityLabel={route.name === 'Cart' && lineCount > 0 ? `${meta.label}, ${lineCount} article${lineCount > 1 ? 's' : ''}` : meta.label}
+            accessibilityLabel={
+              route.name === 'Cart' && lineCount > 0
+                ? `${meta.label}, ${lineCount} article${lineCount > 1 ? 's' : ''}`
+                : route.name === 'Messages' && unreadCount > 0
+                  ? `${meta.label}, ${unreadCount} non lu${unreadCount > 1 ? 's' : ''}`
+                  : meta.label
+            }
           >
             <Ionicons
               name={focused ? meta.icon : `${meta.icon}-outline`}
@@ -41,9 +50,9 @@ export default function TabBar({ state, navigation }) {
               color={focused ? COLORS.primary : COLORS.white}
             />
             {focused ? <Text style={styles.label}>{meta.label}</Text> : null}
-            {route.name === 'Cart' && lineCount > 0 ? (
+            {badges[route.name] > 0 ? (
               <View style={[styles.badge, focused && styles.badgeFocused]}>
-                <Text style={[styles.badgeText, focused && { color: COLORS.white }]}>{lineCount > 9 ? '9+' : lineCount}</Text>
+                <Text style={[styles.badgeText, focused && { color: COLORS.white }]}>{badges[route.name] > 9 ? '9+' : badges[route.name]}</Text>
               </View>
             ) : null}
           </Pressable>

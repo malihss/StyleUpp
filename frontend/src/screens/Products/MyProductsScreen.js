@@ -92,6 +92,11 @@ export default function MyProductsScreen({ navigation }) {
           <Pressable style={styles.row} onPress={() => navigation.navigate('ProductDetails', { id: item.id })}>
             <View style={styles.thumb}>
               <ProductImage product={item} iconSize={30} />
+              {item.sold ? (
+                <View style={styles.soldTag}>
+                  <Text style={styles.soldTagText}>Vendu</Text>
+                </View>
+              ) : null}
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.title} numberOfLines={1}>
@@ -103,14 +108,16 @@ export default function MyProductsScreen({ navigation }) {
               <Text style={styles.price}>{formatPrice(item.price)}</Text>
             </View>
             <View style={styles.actions}>
-              <Pressable
-                style={styles.iconBtn}
-                onPress={() => navigation.navigate('EditProduct', { id: item.id })}
-                hitSlop={6}
-                accessibilityLabel="Modifier"
-              >
-                <Ionicons name="create-outline" size={18} color={COLORS.primary} />
-              </Pressable>
+              {!item.sold ? (
+                <Pressable
+                  style={styles.iconBtn}
+                  onPress={() => navigation.navigate('EditProduct', { id: item.id })}
+                  hitSlop={6}
+                  accessibilityLabel="Modifier"
+                >
+                  <Ionicons name="create-outline" size={18} color={COLORS.primary} />
+                </Pressable>
+              ) : null}
               <Pressable style={[styles.iconBtn, { backgroundColor: COLORS.errorBg }]} onPress={() => onDelete(item)} hitSlop={6} accessibilityLabel="Supprimer">
                 <Ionicons name="trash-outline" size={18} color={COLORS.error} />
               </Pressable>
@@ -130,5 +137,7 @@ const styles = StyleSheet.create({
   meta: { fontFamily: FONTS.regular, fontSize: 11.5, color: COLORS.textMuted, marginTop: 2 },
   price: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.primary, marginTop: 6 },
   actions: { gap: 8 },
+  soldTag: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(31,20,22,0.78)', paddingVertical: 3 },
+  soldTagText: { fontFamily: FONTS.semibold, fontSize: 10.5, color: COLORS.white, textAlign: 'center' },
   iconBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#F5ECED', alignItems: 'center', justifyContent: 'center' },
 });

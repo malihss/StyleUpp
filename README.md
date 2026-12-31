@@ -6,7 +6,7 @@
 | Étudiant 2 – Catalogue, recherche, publication des vêtements | `feature/catalog-products` |
 | Étudiant 3 – Favoris et tenues | `feature/outfits-favorites` |
 | Étudiant 4 – Panier et commandes | `feature/cart-orders` |
-| Étudiant 5 – Assistant StyleUp (Messages) | `feature/student-5-chatbot-clean` |
+| Étudiant 5 – Messagerie, offres, assistant (Messages) | `feature/student-5-chatbot-clean`, `feature/messagerie-ventes-offres` |
 
 ## Contenu
 
@@ -197,13 +197,45 @@ cd frontend && npm install && npm test      # 20 tests (totaux, statuts, validat
 
 ---
 
-## Étudiant 5 – Assistant StyleUp (onglet Messages)
+## Étudiant 5 – Messagerie, offres de prix et assistant (onglet Messages)
 
-- L'onglet **Messages** ouvre l'assistant en plein écran (`screens/messaging/SmartAssistantChatScreen.js`).
-- Il répond à partir des données de l'app (catalogue, favoris, tenues, panier, commandes) et affiche les articles trouvés en cartes cliquables (`components/chat/ChatProductCard.js`).
-- **Avec le backend** (`USE_MOCK = false`) : la question part vers `POST /api/assistant` (Gemini). Mettez votre clé dans `backend/.env` : `GEMINI_API_KEY=...` (voir `backend/.env.example`).
-- **Sans backend ou sans clé Gemini** : l'assistant répond quand même, avec les règles locales de `smartAssistantService.js` (`localAnswer`).
-- Routes ajoutées au serveur : `/api/conversations…` et `/api/assistant` (`backend/messaging.js`, `backend/chatbot.js`).
+L'onglet **Messages** regroupe l'assistant StyleUp et les conversations entre acheteurs et vendeurs.
+
+| Fonction | Où |
+|---|---|
+| Liste des conversations (aperçu, heure, « Achat » / « Vente », non lus) + accès à l'assistant | `screens/messaging/MessagesScreen.js` |
+| Conversation : messages, réponses rapides, rafraîchissement toutes les 5 s | `screens/messaging/ChatScreen.js` |
+| **Faire une offre** (bouton « Offre » sur l'article ou 🏷️ dans le chat) : montant libre ou -10/-20/-30 %, minimum 40 % du prix | `components/chat/OfferModal.js` |
+| Le vendeur **accepte ou refuse** l'offre dans le chat ; une offre acceptée fixe le prix **dans le panier de cet acheteur** (ancien prix barré) | `backend/messaging.js`, `backend/marketplace.js` |
+| Pastille « non lus » sur l'onglet Messages (mise à jour toutes les 20 s) | `context/MessagesContext.js` |
+| Vendeurs de démo (Leila, Yasmine…) : répondent automatiquement, acceptent une offre ≥ 80 % du prix | `backend/marketplace.js`, `services/mockMessaging.js` |
+| Assistant StyleUp (Gemini, ou réponses locales sans clé / sans backend) | `screens/messaging/SmartAssistantChatScreen.js` |
+
+- **Assistant avec le backend** (`USE_MOCK = false`) : `POST /api/assistant` (modèle `gemini-3.5-flash-lite`). Clé dans `backend/.env` : `GEMINI_API_KEY=...`.
+- **Sans backend ou sans clé Gemini** : l'assistant répond avec les règles locales de `smartAssistantService.js` (`localAnswer`).
+
+### Articles vendus et « Mes ventes »
+
+- Un article commandé (commande non annulée) **disparaît du catalogue** ; sa page affiche « Cet article a déjà été vendu ». Si la commande est annulée, il revient en vente.
+- **Profil > Mes ventes** : articles vendus, acheteur, ville, statut de la commande, nombre de ventes et total encaissé.
+- **Mes annonces** : badge « Vendu » (et plus de bouton Modifier).
+
+### API ajoutée (Bearer)
+
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| POST | `/api/conversations/:id/offers` | `{ amount }` | `201 message` (type `offer`) · `400` montant · `403` pas l'acheteur · `409` vendu |
+| POST | `/api/conversations/:id/offers/:messageId/respond` | `{ action: 'accept' \| 'decline' }` | `message` · `403` pas le vendeur · `409` déjà répondu |
+| GET | `/api/users/me/sales` | – | `{ sales: [...], count, revenue }` |
+
+`GET /api/conversations` renvoie aussi `unreadCount`, `myRole` et `otherName` ; `GET /api/products/:id` et `/api/users/me/products` renvoient `sold`.
+
+### Tester seul (mode démo)
+
+1. Connectez-vous avec un **nouveau compte**, ouvrez « Robe longue satinée » (450 DH) → **Offre** → 300 DH : refusée ; 380 DH : acceptée.
+2. « Ajouter au panier · 380 DH » → le panier affiche 380 DH (450 DH barré) → commandez : l'article disparaît du catalogue.
+3. Sur « Trench coat beige » (annonce de Sara Demo), faites une offre, déconnectez-vous, connectez-vous en `demo@styleup.com` : pastille sur Messages, acceptez l'offre.
+4. Revenez sur le premier compte, commandez le trench → en Sara Demo : **Profil > Mes ventes**.
 
 ---
 
@@ -230,6 +262,17 @@ Les fichiers `.env` sont **ignorés par Git** (seuls les `.env.example` sont env
 Pour **re-télécharger les photos** (par ex. après avoir changé les mots-clés) : en mode démo, désinstallez/réinstallez Expo Go ou videz les données de l'app ; côté backend, supprimez `backend/db.json` et relancez.
 
 Fichiers concernés : `frontend/src/services/photoService.js`, `frontend/src/data/seedProducts.js`, `frontend/src/components/products/DressingRow.js`, `backend/channel3.js`, `backend/data/seedProducts.json`.
+
+---
+
+## Tests automatiques
+
+```bash
+cd backend && npm test     # API : auth, panier/commandes, favoris/tenues, messagerie, offres, ventes, assistant
+cd frontend && npm test    # règles du panier, des tenues et des offres
+```
+
+Ils tournent aussi **automatiquement sur GitHub à chaque pull request** (`.github/workflows/tests.yml`), avec une compilation complète de l'application qui détecte un fichier oublié ou un import cassé. Une croix rouge sur la pull request = ne pas fusionner avant de corriger.
 
 ---
 

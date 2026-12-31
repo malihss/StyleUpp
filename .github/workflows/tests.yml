@@ -1,0 +1,47 @@
+# Vérification automatique à chaque pull request (et à chaque push sur main) :
+# - backend : tous les tests (node --test)
+# - application : tests + compilation complète (détecte un fichier oublié ou un import cassé)
+# Si une étape échoue, GitHub affiche une croix rouge sur la pull request : ne pas fusionner avant de corriger.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend (API)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  frontend:
+    name: Application (Expo)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Compilation de l'application (web)
+        run: npx expo export --platform web --output-dir dist
+        env:
+          CI: 1

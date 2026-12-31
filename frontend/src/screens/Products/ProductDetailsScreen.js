@@ -15,8 +15,9 @@ import { useAuth } from '../../context/AuthContext';
 import { useFavoritesOutfits } from '../../context/FavoritesOutfitsContext';
 import { useCart } from '../../context/CartContext';
 import { productService } from '../../services/productService';
+import { messagingService } from '../../services/messagingService';
 import { categoryById, colorById, conditionById, formatPrice } from '../../utils/catalog';
-import { comingSoon, confirmAction, showMessage } from '../../utils/dialogs';
+import { confirmAction, showMessage } from '../../utils/dialogs';
 import { COLORS, FONTS, RADIUS } from '../../utils/theme';
 
 function Gallery({ product, width }) {
@@ -70,6 +71,7 @@ export default function ProductDetailsScreen({ navigation, route }) {
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const [contacting, setContacting] = useState(null); // 'chat' | 'offer' pendant l'ouverture de la conversation
 
   const load = useCallback(async () => {
     try {
@@ -95,6 +97,19 @@ export default function ProductDetailsScreen({ navigation, route }) {
       // le message d'erreur est affiché dans le toast (article vendu, supprimé, réseau...)
     } finally {
       setAdding(false);
+    }
+  };
+
+  // Ouvre (ou crée) la conversation avec le vendeur ; openOffer ouvre directement la fenêtre d'offre
+  const openChat = async (openOffer = false) => {
+    setContacting(openOffer ? 'offer' : 'chat');
+    try {
+      const conversation = await messagingService.start(product.id);
+      navigation.navigate('Chat', { conversationId: conversation.id, openOffer });
+    } catch (e) {
+      showMessage('Erreur', e.message);
+    } finally {
+      setContacting(null);
     }
   };
 
@@ -139,6 +154,12 @@ export default function ProductDetailsScreen({ navigation, route }) {
         <Gallery product={product} width={width} />
 
         <View style={styles.sheet}>
+          {product.sold ? (
+            <View style={styles.soldBanner}>
+              <Ionicons name="lock-closed" size={16} color={COLORS.white} />
+              <Text style={styles.soldBannerText}>{isMine ? 'Vous avez vendu cet article' : 'Cet article a déjà été vendu'}</Text>
+            </View>
+          ) : null}
           <View style={styles.titleRow}>
             <Text style={styles.title}>{product.title}</Text>
             <Text style={styles.price}>{formatPrice(product.price)}</Text>
@@ -180,10 +201,10 @@ export default function ProductDetailsScreen({ navigation, route }) {
             </View>
             {!isMine ? (
               <RoundButton
-                icon="chatbubble-ellipses-outline"
+                icon={contacting === 'chat' ? 'hourglass-outline' : 'chatbubble-ellipses-outline'}
                 color={COLORS.primary}
                 label="Contacter le vendeur"
-                onPress={() => comingSoon('Messagerie', "l'Étudiant 5")}
+                onPress={contacting ? undefined : () => openChat(false)}
                 style={{ marginTop: 0 }}
               />
             ) : null}
@@ -215,13 +236,17 @@ export default function ProductDetailsScreen({ navigation, route }) {
         {isMine ? (
           <>
             <AppButton title="Supprimer" icon="trash-outline" variant="outline" onPress={onDelete} loading={deleting} style={{ flex: 1 }} />
-            <AppButton
-              title="Modifier"
-              icon="create-outline"
-              onPress={() => navigation.navigate('EditProduct', { id: product.id })}
-              style={{ flex: 1.3 }}
-            />
+            {!product.sold ? (
+              <AppButton
+                title="Modifier"
+                icon="create-outline"
+                onPress={() => navigation.navigate('EditProduct', { id: product.id })}
+                style={{ flex: 1.3 }}
+              />
+            ) : null}
           </>
+        ) : product.sold ? (
+          <AppButton title="Article vendu" icon="lock-closed-outline" disabled onPress={() => {}} style={{ flex: 1 }} />
         ) : (
           isInCart(product.id) ? (
             <AppButton
@@ -232,7 +257,17 @@ export default function ProductDetailsScreen({ navigation, route }) {
               style={{ flex: 1 }}
             />
           ) : (
-            <AppButton title="Ajouter au panier" icon="cart-outline" onPress={onAddToCart} loading={adding} style={{ flex: 1 }} />
+            <>
+              <AppButton
+                title="Offre"
+                icon="pricetag-outline"
+                variant="outline"
+                onPress={() => openChat(true)}
+                loading={contacting === 'offer'}
+                style={{ flex: 0.75 }}
+              />
+              <AppButton title="Ajouter au panier" icon="cart-outline" onPress={onAddToCart} loading={adding} style={{ flex: 1.5 }} />
+            </>
           )
         )}
       </View>
@@ -261,6 +296,17 @@ const styles = StyleSheet.create({
     marginTop: -28,
     padding: 22,
   },
+  soldBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.text,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 14,
+  },
+  soldBannerText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.white },
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
   title: { flex: 1, fontFamily: FONTS.title, fontSize: 22, color: COLORS.text, lineHeight: 28 },
   price: { fontFamily: FONTS.semibold, fontSize: 19, color: COLORS.primary, marginTop: 2 },

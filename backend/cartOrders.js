@@ -9,6 +9,9 @@
 //   GET    /api/orders/:id            -> order    | 403 | 404
 //   PATCH  /api/orders/:id/cancel     -> order    | 409 si déjà expédiée
 //   POST   /api/orders/:id/advance    -> order    (SIMULATION : passe au statut suivant)
+//   GET    /api/users/me/sales        -> { sales: [sale], count, revenue }  (articles que j'ai vendus)
+//
+// Une offre acceptée dans la messagerie fixe le prix de l'article pour l'acheteur (line.originalPrice = ancien prix).
 //
 // cart  = { items: [line], itemCount, unavailableCount, subtotal, shipping, total, missingForFreeShipping }
 // line  = { productId, title, price, image, size, color, category, sellerName, addedAt, available, reason, message }
@@ -19,6 +22,7 @@
 // déjà acheté dans une commande non annulée (reason "sold") ou s'il appartient à l'acheteur (reason "own").
 // Les commandes annulées libèrent leurs articles.
 const crypto = require('crypto');
+const { soldProductIds, acceptedOfferAmount } = require('./marketplace');
 
 const SHIPPING_FEE = 30;
 const FREE_SHIPPING_THRESHOLD = 500;
@@ -41,16 +45,6 @@ function ensureCollections(db) {
   if (!Array.isArray(db.orders)) db.orders = [];
   if (!Array.isArray(db.products)) db.products = [];
   return db;
-}
-
-// Identifiants des articles déjà vendus (commande non annulée).
-function soldProductIds(db) {
-  const sold = new Set();
-  for (const o of db.orders) {
-    if (o.status === 'cancelled') continue;
-    for (const l of o.items) sold.add(l.productId);
-  }
-  return sold;
 }
 
 // Raison d'indisponibilité (ou null si l'article peut être acheté par cet utilisateur).
@@ -82,10 +76,14 @@ function resolveCart(db, userId) {
   const items = (db.carts[userId] || []).map((entry) => {
     const product = productMap.get(entry.productId);
     const reason = unavailableReason(product, userId, sold);
+    const offer = product ? acceptedOfferAmount(db, userId, product.id) : null;
+    const listPrice = product ? product.price : entry.price;
     return {
       productId: entry.productId,
       title: product ? product.title : entry.title,
-      price: product ? product.price : entry.price,
+      price: offer != null && offer < listPrice ? offer : listPrice,
+      originalPrice: offer != null && offer < listPrice ? listPrice : null,
+      sellerId: product ? product.sellerId : entry.sellerId || null,
       image: product ? product.images?.[0] || null : entry.image || null,
       size: product ? product.size : entry.size,
       color: product ? product.color : entry.color,
@@ -229,8 +227,8 @@ module.exports = function registerCartOrdersRoutes(app, { loadDb, saveDb, requir
       id: 'ord_' + crypto.randomUUID(),
       orderNumber: orderNumber(),
       userId: req.user.id,
-      items: cart.items.map(({ productId, title, price, image, size, color, category, sellerName }) => ({
-        productId, title, price, image, size, color, category, sellerName,
+      items: cart.items.map(({ productId, title, price, originalPrice, image, size, color, category, sellerId, sellerName }) => ({
+        productId, title, price, originalPrice, image, size, color, category, sellerId, sellerName,
       })),
       itemCount: cart.itemCount,
       subtotal: cart.subtotal,
@@ -287,6 +285,36 @@ module.exports = function registerCartOrdersRoutes(app, { loadDb, saveDb, requir
     if (order.payment.method === 'card') order.payment.status = 'refunded';
     saveDb(req.db);
     res.json(order);
+  });
+
+  // Mes ventes : lignes de commandes (non annulées) dont je suis le vendeur
+  app.get('/api/users/me/sales', requireAuth, (req, res) => {
+    ensureCollections(req.db);
+    const productSeller = new Map(req.db.products.map((p) => [p.id, p.sellerId]));
+    const sales = [];
+    for (const o of req.db.orders) {
+      if (o.status === 'cancelled') continue;
+      for (const l of o.items) {
+        const sellerId = l.sellerId || productSeller.get(l.productId);
+        if (sellerId !== req.user.id) continue;
+        sales.push({
+          orderId: o.id,
+          orderNumber: o.orderNumber,
+          status: o.status,
+          createdAt: o.createdAt,
+          buyerName: o.shippingAddress?.fullName || 'Acheteur',
+          city: o.shippingAddress?.city || '',
+          productId: l.productId,
+          title: l.title,
+          price: l.price,
+          originalPrice: l.originalPrice || null,
+          image: l.image || null,
+          size: l.size,
+        });
+      }
+    }
+    sales.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    res.json({ sales, count: sales.length, revenue: round2(sales.reduce((sum, x) => sum + Number(x.price || 0), 0)) });
   });
 
   // SIMULATION : fait avancer la commande (en production, ce serait le vendeur / le transporteur).

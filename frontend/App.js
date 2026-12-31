@@ -7,6 +7,7 @@ import { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold } from '@exp
 import { AuthProvider } from './src/context/AuthContext';
 import { FavoritesOutfitsProvider } from './src/context/FavoritesOutfitsContext';
 import { CartProvider } from './src/context/CartContext';
+import { MessagesProvider } from './src/context/MessagesContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import { COLORS } from './src/utils/theme';
 
@@ -32,7 +33,9 @@ export default function App() {
       <AuthProvider>
         <FavoritesOutfitsProvider>
           <CartProvider>
-            <AppNavigator />
+            <MessagesProvider>
+              <AppNavigator />
+            </MessagesProvider>
           </CartProvider>
         </FavoritesOutfitsProvider>
       </AuthProvider>

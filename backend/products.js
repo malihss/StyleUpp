@@ -20,13 +20,14 @@ const MAX_PHOTOS = 4;
 const UPLOAD_DIR = path.join(__dirname, 'uploads');
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString();
 
-// 30 annonces de démonstration (identiques au mode mock de l'app) – photos ajoutées via Channel3
+// 30 annonces de démonstration (identiques au mode mock de l'app), avec leurs photos (Unsplash).
+// Channel3 ne sert plus que pour les annonces sans photo.
 const SEED = require('./data/seedProducts.json');
 function seedProducts(demoUserId) {
   return SEED.map(({ ageDays, ...p }) => ({
     ...p,
     sellerId: p.sellerId === 'u_demo' ? demoUserId : p.sellerId,
-    images: [],
+    images: p.images || [],
     createdAt: daysAgo(ageDays),
     updatedAt: daysAgo(ageDays),
   }));
@@ -116,6 +117,23 @@ module.exports = function registerProductRoutes(app, { loadDb, saveDb, requireAu
     return product;
   };
 
+  // Ancienne base (annonces de démo sans photo) : on ajoute les photos intégrées
+  {
+    const db = loadDb();
+    let n = 0;
+    for (const p of db.products || []) {
+      const seed = SEED.find((s) => s.id === p.id);
+      if (seed?.images?.length && !p.images?.length) {
+        Object.assign(p, { title: seed.title, description: seed.description, color: seed.color, images: seed.images });
+        n++;
+      }
+    }
+    if (n) {
+      saveDb(db);
+      console.log(`📸 ${n} annonces de démo mises à jour avec leurs photos.`);
+    }
+  }
+
   // Photos réelles (Channel3) pour les annonces de démo qui n'en ont pas encore. Lancé au démarrage, en arrière-plan.
   (async () => {
     if (!channel3.isConfigured()) {
@@ -145,8 +163,11 @@ module.exports = function registerProductRoutes(app, { loadDb, saveDb, requireAu
     if (db.showcase?.banner) return res.json(db.showcase);
     const ids = Object.keys(CATEGORY_PHOTO_QUERIES);
     const found = await channel3.searchMany([BANNER_PHOTO_QUERY, ...ids.map((id) => CATEGORY_PHOTO_QUERIES[id])], 1);
+    // Sans Channel3 : 1re photo d'une annonce de démo de chaque catégorie
+    const firstPhoto = (category) => SEED.find((p) => (!category || p.category === category) && p.images?.length)?.images[0] ?? null;
     const showcase = { banner: found[BANNER_PHOTO_QUERY]?.[0] ?? null, categories: {} };
-    ids.forEach((id) => (showcase.categories[id] = found[CATEGORY_PHOTO_QUERIES[id]]?.[0] ?? null));
+    ids.forEach((id) => (showcase.categories[id] = found[CATEGORY_PHOTO_QUERIES[id]]?.[0] ?? firstPhoto(id)));
+    if (!showcase.banner) return res.json({ ...showcase, banner: firstPhoto('vestes') }); // pas mis en cache : Channel3 sera retenté
     if (showcase.banner) {
       const latest = loadDb();
       latest.showcase = showcase;

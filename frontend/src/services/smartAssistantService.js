@@ -1,5 +1,6 @@
 
 import { apiRequest } from './api';
+import { USE_MOCK } from './config';
 import { formatPrice, colorById } from '../utils/catalog';
 
 const normalize = (value) => {
@@ -852,21 +853,31 @@ function localAnswer(question, data) {
 }
 
 export const smartAssistantService = {
+  // Mode mock (pas de backend) ou Gemini indisponible : réponse locale à partir des données StyleUp.
   async ask(question, data, history = []) {
     const context = buildContext(data);
-    const response = await apiRequest('/assistant', {
-      method: 'POST',
-      timeoutMs: 30000,
-      body: {
-        question,
-        history,
-        context,
-      },
-    });
+    const offline = () => {
+      const local = localAnswer(question, data);
+      return { answer: local.text, source: 'local', context, products: local.products || [] };
+    };
+    if (USE_MOCK) return offline();
 
-    if (typeof response.answer !== 'string' || !response.answer.trim()) {
-      throw new Error('Le backend n’a pas renvoyé de réponse Gemini exploitable.');
+    let response;
+    try {
+      response = await apiRequest('/assistant', {
+        method: 'POST',
+        timeoutMs: 30000,
+        body: {
+          question,
+          history,
+          context,
+        },
+      });
+    } catch {
+      return offline();
     }
+
+    if (typeof response.answer !== 'string' || !response.answer.trim()) return offline();
 
     return {
       answer: response.answer,

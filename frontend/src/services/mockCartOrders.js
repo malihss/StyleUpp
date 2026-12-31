@@ -4,12 +4,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ApiError } from './api';
 import { getMockUser } from './mockServer';
 import { mockProductsApi } from './mockProducts';
+import { getMockAcceptedOffer } from './mockMarket';
 import {
   CANCELLED_STATUS, UNAVAILABLE_REASONS, canCancel, computeTotals, nextStatus,
   validateShipping,
 } from '../utils/orderUtils';
 
-const DB_KEY = '@styleup/mock-cart-orders-v1';
+import { CART_ORDERS_KEY } from './mockMarket';
+
+const DB_KEY = CART_ORDERS_KEY;
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 const randomHex = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join('').toUpperCase();
 const MAX_CART_ITEMS = 30;
@@ -33,7 +36,7 @@ const soldProductIds = (db) => {
 };
 
 async function productMap() {
-  const all = await mockProductsApi.list({});
+  const all = await mockProductsApi.listAll(); // vendus compris, pour afficher « déjà vendu » dans le panier
   return new Map(all.map((p) => [p.id, p]));
 }
 
@@ -47,13 +50,19 @@ function reasonFor(product, userId, sold) {
 async function resolveCart(db, userId) {
   const map = await productMap();
   const sold = soldProductIds(db);
-  const items = (db.carts[userId] || []).map((entry) => {
+  const entries = db.carts[userId] || [];
+  const offers = await Promise.all(entries.map((e) => getMockAcceptedOffer(userId, e.productId)));
+  const items = entries.map((entry, i) => {
     const product = map.get(entry.productId);
     const reason = reasonFor(product, userId, sold);
+    const listPrice = product ? product.price : entry.price;
+    const offer = offers[i] != null && offers[i] < listPrice ? offers[i] : null; // prix négocié dans la messagerie
     return {
       productId: entry.productId,
       title: product ? product.title : entry.title,
-      price: product ? product.price : entry.price,
+      price: offer ?? listPrice,
+      originalPrice: offer != null ? listPrice : null,
+      sellerId: product ? product.sellerId : entry.sellerId || null,
       image: product ? product.images?.[0] || null : entry.image || null,
       size: product ? product.size : entry.size,
       color: product ? product.color : entry.color,
@@ -168,8 +177,8 @@ export const mockCartOrdersApi = {
       id: `ord_${randomHex(12)}`,
       orderNumber: `SU-${ymd}-${1000 + Math.floor(Math.random() * 9000)}`,
       userId: user.id,
-      items: cart.items.map(({ productId, title, price, image, size, color, category, sellerName }) => ({
-        productId, title, price, image, size, color, category, sellerName,
+      items: cart.items.map(({ productId, title, price, originalPrice, image, size, color, category, sellerId, sellerName }) => ({
+        productId, title, price, originalPrice, image, size, color, category, sellerId, sellerName,
       })),
       itemCount: cart.itemCount,
       subtotal: cart.subtotal,
@@ -233,6 +242,37 @@ export const mockCartOrdersApi = {
     if (order.payment.method === 'card') order.payment.status = 'refunded';
     await saveDb(db);
     return order;
+  },
+
+  // Mes ventes : lignes de commandes non annulées dont je suis le vendeur
+  async listSales(token) {
+    await delay();
+    const user = await getMockUser(token);
+    const db = await loadDb();
+    const sellerOf = new Map((await mockProductsApi.listAll()).map((p) => [p.id, p.sellerId]));
+    const sales = [];
+    db.orders.forEach((o) => {
+      if (o.status === 'cancelled') return;
+      o.items.forEach((l) => {
+        if ((l.sellerId || sellerOf.get(l.productId)) !== user.id) return;
+        sales.push({
+          orderId: o.id,
+          orderNumber: o.orderNumber,
+          status: o.status,
+          createdAt: o.createdAt,
+          buyerName: o.shippingAddress?.fullName || 'Acheteur',
+          city: o.shippingAddress?.city || '',
+          productId: l.productId,
+          title: l.title,
+          price: l.price,
+          originalPrice: l.originalPrice || null,
+          image: l.image || null,
+          size: l.size,
+        });
+      });
+    });
+    sales.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return { sales, count: sales.length, revenue: Math.round(sales.reduce((sum, x) => sum + Number(x.price || 0), 0) * 100) / 100 };
   },
 
   // SIMULATION : fait avancer la commande au statut suivant.

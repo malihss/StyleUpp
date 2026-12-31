@@ -1,6 +1,7 @@
 // Routes REST du catalogue et des annonces (Étudiant 2).
 const crypto = require('crypto');
 const channel3 = require('./channel3');
+const { soldProductIds } = require('./marketplace');
 const fs = require('fs');
 const path = require('path');
 
@@ -180,19 +181,27 @@ module.exports = function registerProductRoutes(app, { loadDb, saveDb, requireAu
   app.get('/api/categories', (_req, res) => res.json(CATEGORIES));
 
   // GET /api/products?search=&category=&sizes=&colors=&minPrice=&maxPrice=&sort=
-  app.get('/api/products', (req, res) => res.json(applyFilters(loadDb().products, req.query)));
+  // Les articles vendus disparaissent du catalogue (mais restent visibles dans « Mes annonces » et par lien direct)
+  app.get('/api/products', (req, res) => {
+    const db = loadDb();
+    const sold = soldProductIds(db);
+    res.json(applyFilters(db.products.filter((p) => !sold.has(p.id)), req.query));
+  });
 
   // GET /api/products/:id
   app.get('/api/products/:id', (req, res) => {
-    const product = loadDb().products.find((p) => p.id === req.params.id);
+    const db = loadDb();
+    const product = db.products.find((p) => p.id === req.params.id);
     if (!product) return res.status(404).json({ message: 'Annonce introuvable.' });
-    res.json(product);
+    res.json({ ...product, sold: soldProductIds(db).has(product.id) });
   });
 
-  // GET /api/users/me/products  (mes annonces)
-  app.get('/api/users/me/products', requireAuth, (req, res) =>
-    res.json(applyFilters(req.db.products.filter((p) => p.sellerId === req.user.id), {}))
-  );
+  // GET /api/users/me/products  (mes annonces, avec sold: true pour celles déjà vendues)
+  app.get('/api/users/me/products', requireAuth, (req, res) => {
+    const sold = soldProductIds(req.db);
+    const mine = req.db.products.filter((p) => p.sellerId === req.user.id).map((p) => ({ ...p, sold: sold.has(p.id) }));
+    res.json(applyFilters(mine, {}));
+  });
 
   // POST /api/products
   app.post('/api/products', requireAuth, (req, res) => {

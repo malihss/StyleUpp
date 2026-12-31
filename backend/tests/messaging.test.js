@@ -174,7 +174,7 @@ test('Assistant : transmet la question libre à Gemini et valide les cartes côt
       assert.match(geminiPayload.contents.at(-1).parts[0].text, /^Explique-moi librement/);
       assert.doesNotMatch(geminiPayload.contents.at(-1).parts[0].text, /verifiedAnswer/);
       assert.equal(geminiPayload.systemInstruction.parts[0].text.includes('Réponds librement'), true);
-      assert.match(geminiUrl, /gemini-2\.5-flash:generateContent/);
+      assert.match(geminiUrl, /gemini-3\.5-flash-lite:generateContent/);
     });
   } finally {
     global.fetch = originalFetch;
